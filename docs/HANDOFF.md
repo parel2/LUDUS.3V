@@ -6,20 +6,21 @@ Dokumen serah-terima antar tahap. Pembaca berikutnya tidak punya ingatan sebelum
 
 | Tahap | Isi | Status |
 |---|---|---|
-| 1 | Fondasi: audit, SPEC, HANDOFF, refactor koneksi | **Selesai (menunggu review PR)** |
+| 1 | Fondasi: audit, SPEC, HANDOFF, refactor koneksi | **Selesai dan sudah di `main`** (PR #4, digabung oleh pemilik `parel2` pada 2026-12-06 23:05 UTC, 15 detik setelah dibuka). Belum diverifikasi manual; lihat bagian 10. |
 | 2 | Master + login guru | Belum |
 | 3 | Panel admin | Belum |
 | 4 | Login siswa + akhiran + pendaftaran | Belum |
 | 5 | Isolasi guru + pengamanan (`docs/KEAMANAN.md`) | Belum |
 | 6 | QA dan rilis (aktifkan `VITE_MODE_MULTI`) | Belum |
 
-Tahap 1 **tidak mengubah perilaku aplikasi**. Dengan `MODE_MULTI` false (bawaan, dan satu-satunya nilai di build produksi) aplikasi harus identik dengan sebelumnya.
+Tahap 1 **dirancang tidak mengubah perilaku aplikasi**. Dengan `MODE_MULTI` false (bawaan) aplikasi harus identik dengan sebelumnya. Klaim ini berdasarkan pembacaan kode, **belum** berdasarkan uji di browser (lihat bagian 10).
 
 ## 2. Kondisi repo saat audit
 
 - Branch: `main` plus tiga branch fitur (`fitur/export-nilai`, `fitur/filter-kelas-esai`, `fix/acak-jawaban-pg`). Ketiganya **sudah di-merge** ke `main` (PR #1, #2, #3) dan tidak punya perubahan yang belum masuk.
 - Pull Request terbuka saat audit: **tidak ada**.
-- Pemilik sering mengubah `guru.js`, `guru.html`, `module-normalize.js`, `login.js` langsung di jalur lain. Potensi konflik PR ini: kecil, karena PR ini **tidak mengubah file-file itu**. File yang diubah/ditambah: `firebase-config.js` (ditulis ulang), `app-mode.js`, `server-1-config.js`, `.gitignore`, `.env.example`, `docs/*`. Satu-satunya titik konflik nyata: jika di jalur lain `firebase-config.js` ikut diedit (mis. menambah ekspor Firestore baru). Cara menggabungkan: tambahkan ekspor itu ke daftar impor dan daftar `export { ... }` di bagian bawah `firebase-config.js` versi baru.
+- Pemilik sering mengubah `guru.js`, `guru.html`, `module-normalize.js`, `login.js` langsung di jalur lain. PR Tahap 1 **tidak mengubah file-file itu**. File yang diubah/ditambah: `firebase-config.js` (ditulis ulang), `app-mode.js`, `server-1-config.js`, `.gitignore`, `.env.example`, `docs/*`. Satu-satunya titik konflik nyata: jika di jalur lain `firebase-config.js` ikut diedit (mis. menambah ekspor Firestore baru). Cara menggabungkan: tambahkan ekspor itu ke daftar impor dan daftar `export { ... }` di bagian bawah `firebase-config.js` versi baru.
+- **Hosting**: selain workflow GitHub Pages (`deploy.yml`), PR #4 mendapat komentar bot Vercel: proyek Vercel `ludus-3-v` terhubung ke repo ini dan membangun preview tiap branch. Saat audit pertama hal ini tidak terlihat dan tidak tercatat. Belum diketahui mana yang melayani siswa sungguhan, dan belum diketahui isi environment variables di Vercel (lihat Risiko #14).
 
 ## 3. Peta kode (hasil audit)
 
@@ -46,6 +47,7 @@ Aplikasi: JavaScript modul + Vite (`vite.config.js`, 4 halaman: `index.html`, `s
 | `public/sw.js`, `public/sw-register.js` | Service worker, cache `asek-cache-v4`. Tidak mencegat permintaan lintas-origin (Firebase). HTML: network-first; aset lain: cache-first. **Tidak diubah di Tahap 1.** |
 | `public/manifest.json`, ikon | PWA. |
 | `.github/workflows/deploy.yml` | Deploy GitHub Pages saat push ke `main`: `npm ci` lalu `npm run build`. Tidak menyetel `VITE_MODE_MULTI`. |
+| Vercel (di luar repo) | Proyek `ludus-3-v` membangun preview per branch (dan kemungkinan produksi dari `main`; belum dikonfirmasi). Konfigurasi dan env tidak terlihat dari repo. |
 | `firestore.rules` | Rules database data (lihat bagian 4). |
 | Heartbeat | **Tidak ditemukan** di repo (satu-satunya `setInterval` adalah jam di `siswa.js`). |
 
@@ -107,23 +109,27 @@ Perubahan yang aman untuk tahap berikut: **menambah** field (mis. `serverId`) ke
 10. **SDK Firebase dari CDN, bukan npm**: halaman butuh jaringan untuk memuat SDK pertama kali; service worker tidak menyimpannya (lintas-origin). Firebase Auth untuk admin (Tahap 2) harus dari CDN yang sama dan versi yang sama (10.12.2).
 11. `siswa.js` dan `kuis.js` mengarahkan ke login saat tidak ada session tetapi **tidak berhenti** (tidak ada `return`), sehingga bisa melempar galat sebelum pengalihan selesai. Sudah begitu sebelumnya; tidak mengganggu fungsi.
 12. Rules tiap database data **dipublikasikan manual** di Firebase Console (tidak ada `firebase.json`). Setiap server baru harus diberi Rules ini.
-13. `vite.config.js` tidak menyetel `base`. Jika situs dilayani dari subpath, jalur aset bisa bermasalah. Tidak diubah; tampaknya sudah berjalan seperti yang ada.
+13. `vite.config.js` tidak menyetel `base`. Jika situs dilayani dari subpath (mis. GitHub Pages project site), jalur aset bisa bermasalah; di Vercel (akar domain) tidak. Tidak diubah. Belum diketahui hosting mana yang dipakai siswa.
+14. **Variabel environment Vercel tidak terlihat dari repo.** Jika `VITE_MODE_MULTI=true` pernah disetel di proyek Vercel (Production atau Preview), build dari situ akan mengaktifkan mode multi. Pemilik perlu memeriksa Settings > Environment Variables; seharusnya tidak ada. Preview branch yang dibangun Vercel tidak mengubah database, tetapi tetap tersambung ke database 1 yang sama.
+15. **Belum ada penjaga yang mencegah `useServer()` / `ludus.activeServer` menunjuk ke project master** (`ludus-3cc32`). Saat ini tidak ada kode yang melakukannya, tetapi SPEC bagian 7 mensyaratkan Reset Total tidak boleh menyentuh master. Usulan Tahap 2: tolak config dengan `projectId` master di `useServer`/`saveActiveServer` (belum diimplementasikan; sengaja tidak ditambahkan di Tahap 1 karena di luar lingkup).
+16. **`docs/SPEC.md` memuat alamat email pemilik** (salinan utuh sesuai perintah). Itu identitas, bukan kredensial, tetapi sekarang ada di repo; pemilik boleh memutuskan menyamarkannya. `server-1-config.js` memuat `apiKey` web Firebase yang sebelumnya sudah ada di `firebase-config.js` (riwayat git lama tetap memuatnya); ini config klien publik.
+17. Pemindai rahasia GitHub (`run_secret_scanning`) tidak dapat dipakai (GitHub Advanced Security tidak aktif di repo), jadi pemeriksaan rahasia pada diff dilakukan dengan membaca manual, bukan alat.
 
 ## 7. Keputusan teknis Tahap 1
 
 1. **`firebase-config.js` dipertahankan sebagai modul koneksi** (path sama), sehingga `login.js`, `guru.js`, `siswa.js`, `kuis.js`, `sync-helpers.js` dan lainnya **tidak diubah sama sekali**. Semua ekspor lama tetap ada; `db` kini `let` dengan live binding.
 2. **Server 1 tetap memakai app `[DEFAULT]`** Firebase, persis seperti sebelumnya, agar cache IndexedDB dan tulisan tertunda di perangkat siswa tidak terputus. Server lain memakai app bernama `server-<projectId>`.
 3. **Master akan punya koneksi sendiri (modul terpisah, Tahap 2), tidak pernah diekspor sebagai `db`.** Dengan begitu Reset Total, Export, dan semua kode lama tidak mungkin menyentuh master.
-4. **`MODE_MULTI`** dibaca `import.meta.env.VITE_MODE_MULTI`; hanya teks `true` yang mengaktifkan. Tidak diset = false. Workflow deploy tidak menyetelnya.
+4. **`MODE_MULTI`** dibaca `import.meta.env.VITE_MODE_MULTI`; hanya teks `true` yang mengaktifkan. Tidak diset = false. `deploy.yml` tidak menyetelnya.
 5. **Server aktif di `localStorage`** kunci `ludus.activeServer` = `{ serverId, config, savedAt }`. Dibaca **sinkron saat `firebase-config.js` dimuat**, hanya jika `MODE_MULTI` true. Jika kosong/rusak -> server 1. Di `MODE_MULTI` false kunci ini tidak pernah dibaca maupun ditulis (`saveActiveServer`/`clearActiveServer` tidak melakukan apa-apa).
 6. `useServer(config, serverId?)` memvalidasi config (butuh `apiKey`, `projectId`, `appId`), hanya meneruskan field config Firebase yang dikenal, menyalakan persistensi offline sekali per database, memperbarui `db`. `useServer` **tidak** menyimpan ke `localStorage`; penyimpanan dilakukan terpisah oleh `saveActiveServer` agar pemanggil yang memutuskan kapan (setelah login berhasil).
-7. Belum ada alur login yang memanggil `useServer`/`saveActiveServer`; itu pekerjaan Tahap 2 dan 4. Di dev dengan `MODE_MULTI` aktif tersedia `window.__ludusConn` (hanya `npm run dev`, tidak ikut build produksi) untuk uji manual.
-8. **Service worker tidak diubah** (tidak ada aset yang di-precache berubah; HTML network-first sehingga bundel baru dengan nama ber-hash langsung terpakai). Naikkan `CACHE_NAME` bila suatu tahap mengubah aset yang di-precache (SPEC bagian 8).
-9. `.gitignore` ditambahkan (sebelumnya tidak ada): `node_modules/`, `dist/`, `.env.local`, `.env.*.local`; plus `.env.example`.
+7. Belum ada alur login yang memanggil `useServer`/`saveActiveServer`; itu pekerjaan Tahap 2 dan 4. Di dev dengan `MODE_MULTI` aktif tersedia `window.__ludusConn` (hanya `npm run dev`, tidak ikut build produksi) untuk uji manual. **Catatan lingkup:** helper ini, serta fungsi `saveActiveServer`/`clearActiveServer`/`getActiveConfig`/`getActiveServerId`, adalah tambahan di atas yang diminta secara harfiah; dipertahankan karena kecil dan berguna untuk uji. Dapat dihapus tanpa memengaruhi apa pun.
+8. **Service worker tidak diubah** (tidak ada aset yang di-precache berubah; HTML network-first sehingga bundel baru dengan nama ber-hash langsung terpakai; ini penalaran dari kode, belum diuji). Naikkan `CACHE_NAME` bila suatu tahap mengubah aset yang di-precache (SPEC bagian 8).
+9. `.gitignore` ditambahkan (sebelumnya tidak ada): `node_modules/`, `dist/`, `.env.local`, `.env.*.local`; plus `.env.example` (Vite tidak memuat file ini otomatis).
 
 ## 8. Menjalankan dan membuild
 
-Mode lama (bawaan, sama dengan produksi):
+Mode lama (bawaan):
 
 ```
 npm ci
@@ -138,11 +144,12 @@ Mode multi-database (hanya untuk uji):
 3. Untuk memastikan flag aktif: di konsol browser (hanya dev) `window.__ludusConn` ada; tidak ada berarti flag tidak aktif.
 4. Hapus `.env.local` (atau set `false`) untuk kembali ke mode lama.
 
-**Jangan** menyetel `VITE_MODE_MULTI` di `deploy.yml`, repository variables, atau secrets sebelum Tahap 6.
+**Jangan** menyetel `VITE_MODE_MULTI` di `deploy.yml`, repository variables, secrets, maupun Environment Variables Vercel sebelum Tahap 6.
 
 ## 9. Daftar kerja Tahap 2 (master + login guru)
 
 - Modul koneksi **master terpisah** (app Firebase bernama sendiri, project `ludus-3cc32`), tidak diekspor sebagai `db`. Muat Firebase Auth dari CDN yang sama (10.12.2).
+- Tambahkan penjaga agar config dengan `projectId` master ditolak oleh `useServer`/`saveActiveServer` (Risiko #15).
 - Hash PBKDF2 (Web Crypto, salt, iterasi) di modul baru; `auth-helpers.js` tetap untuk mengenali hash lama.
 - Login guru di mode multi: baca `teachers/{nama dinormalisasi}` (get) -> cocokkan PBKDF2 (password dan kode); jika tidak ada/tidak cocok -> sign-in admin Firebase Auth (password dirangkai saat runtime, SPEC bagian 3); jika gagal -> pesan umum. Setelah sukses: `useServer(config server guru, serverId)` + `saveActiveServer`, simpan session (tambah `serverId`), arahkan ke `guru.html`.
 - Nonaktifkan di mode multi: kode guru bawaan di `login.js` dan auto-register guru. Di mode false: **biarkan persis seperti sekarang**.
@@ -151,3 +158,18 @@ Mode multi-database (hanya untuk uji):
 - Kode Reset Total di `guru.js`: di mode multi tidak boleh memakai nilai hard-coded; putuskan bersama pemilik (SPEC tidak menentukan; kandidat Tahap 5).
 - Perbarui Rules/dokumentasi master sesuai SPEC bagian 6; jangan menyimpan kredensial di repo.
 - Waspadai: ganti `localStorage.clear()` di Reset Total (Risiko #6) sebelum mode multi dipakai nyata.
+- Sebelum mulai: pemilik menjalankan checklist uji manual Tahap 1 (bagian 10) di database uji dan memeriksa env Vercel (Risiko #14).
+
+## 10. Yang belum diuji (Tahap 1)
+
+- `npm run build` tidak pernah saya jalankan (lingkungan saya tanpa jaringan). Satu-satunya bukti: komentar bot Vercel di PR #4 menyatakan build preview branch `tahap-1-fondasi` berstatus Ready. Hasil workflow GitHub Actions pada merge ke `main` belum saya lihat; periksa tab Actions.
+- Hanya cek sintaks (`node --check`) pada `firebase-config.js`, `app-mode.js`, `server-1-config.js`. Tidak ada uji di browser: login siswa, login guru, menu guru, kuis, Reset Total, mode offline, dan mode `VITE_MODE_MULTI=true` semuanya **belum diuji**.
+- Checklist uji manual untuk pemilik (database uji, `VITE_MODE_MULTI` tidak diset):
+  - [ ] Halaman login terbuka tanpa galat di konsol.
+  - [ ] Login siswa benar/salah; login guru benar dan kode salah.
+  - [ ] Menu guru: Daftar Siswa (tambah, hapus), Penilaian Esai, Buat Soal, Drop Soal (validasi, Terapkan, Periksa, Gunakan), Export Nilai.
+  - [ ] Kuis: kerjakan, selesai, nilai tampil di siswa dan guru; esai muncul di Penilaian Esai; mode review.
+  - [ ] Offline: muat halaman siswa, matikan jaringan, muat ulang; data cache tetap tampil.
+  - [ ] Reset Total (hanya database uji).
+  - [ ] DevTools > Application > Local Storage: tidak ada kunci `ludus.activeServer`.
+  - [ ] Opsional mode multi: `.env.local` `VITE_MODE_MULTI=true`, `npm run dev`; `window.__ludusConn` ada; tanpa kunci tersimpan tetap tersambung ke server 1; config rusak diabaikan (peringatan di konsol).

@@ -1,0 +1,9 @@
+/* PDF material picker */
+#pdfDropZone {
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.18s ease;
+}
+#pdfDropZone:hover {
+  background: var(--accent-light) !important;
+  border-color: var(--primary-dark);
+  transform: translateY(-1px);
+}

@@ -1,125 +1,158 @@
 # HANDOFF — LUDUS Multi-Database
 
-Dokumen serah-terima antar tahap. Pembaca berikutnya tidak punya ingatan sebelumnya; semua konteks ada di repo ini, `docs/SPEC.md`, dan file ini.
+Dokumen serah-terima antar tahap. Pembaca berikutnya tidak punya ingatan sebelumnya; semua konteks ada di repo ini, `docs/SPEC.md`, `docs/PANDUAN-MASTER.md`, dan file ini.
 
 ## 1. Status tahap
 
 | Tahap | Isi | Status |
 |---|---|---|
-| 1 | Fondasi: audit, SPEC, HANDOFF, refactor koneksi | **Selesai (menunggu review PR)** |
-| 2 | Master + login guru | Belum |
+| 1 | Fondasi: audit, SPEC, HANDOFF, refactor koneksi | **Selesai dan sudah di `main`** (PR #4, digabung oleh pemilik `parel2` pada 2026-12-06 23:05 UTC, 15 detik setelah dibuka). Direview independen setelah merge; hasilnya diterapkan di Tahap 2. Belum diverifikasi manual (bagian 10). |
+| 2 | Master + login guru | **Selesai ditulis, menunggu review PR.** Belum dibuild dan belum diuji di browser (bagian 10). |
 | 3 | Panel admin | Belum |
 | 4 | Login siswa + akhiran + pendaftaran | Belum |
 | 5 | Isolasi guru + pengamanan (`docs/KEAMANAN.md`) | Belum |
 | 6 | QA dan rilis (aktifkan `VITE_MODE_MULTI`) | Belum |
 
-Tahap 1 **tidak mengubah perilaku aplikasi**. Dengan `MODE_MULTI` false (bawaan, dan satu-satunya nilai di build produksi) aplikasi harus identik dengan sebelumnya.
+Tahap 1 dan 2 **dirancang tidak mengubah perilaku aplikasi** saat `MODE_MULTI` false (bawaan dan satu-satunya nilai di produksi). Klaim ini berdasarkan pembacaan kode dan uji unit modul hash di Node, **bukan** uji di browser.
 
-## 2. Kondisi repo saat audit
+Catatan penggabungan: commit koreksi dokumen `e4d81fb` di branch `tahap-1-fondasi` (hanya mengubah HANDOFF) **sudah tercakup** dalam file ini; PR Tahap 2 menggantikannya. Tidak perlu membuka PR terpisah untuk commit itu.
 
-- Branch: `main` plus tiga branch fitur (`fitur/export-nilai`, `fitur/filter-kelas-esai`, `fix/acak-jawaban-pg`). Ketiganya **sudah di-merge** ke `main` (PR #1, #2, #3) dan tidak punya perubahan yang belum masuk.
-- Pull Request terbuka saat audit: **tidak ada**.
-- Pemilik sering mengubah `guru.js`, `guru.html`, `module-normalize.js`, `login.js` langsung di jalur lain. Potensi konflik PR ini: kecil, karena PR ini **tidak mengubah file-file itu**. File yang diubah/ditambah: `firebase-config.js` (ditulis ulang), `app-mode.js`, `server-1-config.js`, `.gitignore`, `.env.example`, `docs/*`. Satu-satunya titik konflik nyata: jika di jalur lain `firebase-config.js` ikut diedit (mis. menambah ekspor Firestore baru). Cara menggabungkan: tambahkan ekspor itu ke daftar impor dan daftar `export { ... }` di bagian bawah `firebase-config.js` versi baru.
+## 2. Kondisi repo
 
-## 3. Peta kode (hasil audit)
+- Branch: `main` plus branch fitur lama (`fitur/export-nilai`, `fitur/filter-kelas-esai`, `fix/acak-jawaban-pg`, semuanya sudah di-merge lewat PR #1-#3) dan `tahap-1-fondasi` (PR #4, sudah di-merge). Tahap 2 di branch `tahap-2-master`.
+- Pemilik sering mengubah `guru.js`, `guru.html`, `module-normalize.js` langsung di jalur lain. **Tahap 2 tidak mengubah file-file itu.** Tahap 2 mengubah `login.js` (ditulis ulang, jalur lama dipindah apa adanya), `firebase-config.js`, `app-mode.js`, `vite.config.js` (satu baris), `public/sw.js` (hanya nama cache), `.gitignore`, `docs/*`. Titik konflik nyata: jika di jalur lain `login.js` atau `firebase-config.js` ikut diedit. Cara menggabungkan `login.js`: pertahankan fungsi `loginGuruLegacy` dengan isi versi terbaru dari jalur lain; sisanya (mode multi) biarkan.
+- **Hosting**: selain workflow GitHub Pages (`deploy.yml`), proyek Vercel `ludus-3-v` terhubung ke repo dan membangun preview tiap branch (dan kemungkinan produksi dari `main`; belum dikonfirmasi). Belum diketahui hosting mana yang melayani siswa sungguhan dan belum diketahui isi environment variables Vercel (Risiko #14).
 
-Aplikasi: JavaScript modul + Vite (`vite.config.js`, 4 halaman: `index.html`, `siswa.html`, `kuis.html`, `guru.html`). SDK Firebase 10.12.2 dimuat langsung dari CDN `gstatic.com` (bukan dari npm), sehingga **tidak dibundel Vite**.
+## 3. Peta kode
+
+Aplikasi: JavaScript modul + Vite (`vite.config.js`, 5 halaman: `index.html`, `siswa.html`, `kuis.html`, `guru.html`, `admin.html`). SDK Firebase 10.12.2 dimuat langsung dari CDN `gstatic.com` (bukan dari npm), sehingga **tidak dibundel Vite**.
 
 | File | Peran |
 |---|---|
-| `index.html` + `login.js` | Halaman login siswa & guru. `login.js` berisi `loginSiswa`, `loginGuru`, dan memanggil `seedModules()` saat dimuat. |
-| `auth-helpers.js` | `hashPassword` (hash 32-bit gaya djb2, awalan `h`), `normalizeName` (trim + huruf kecil), `generateUid` (`u_<waktu>_<acak>`). |
-| `firebase-config.js` | **(Tahap 1: ditulis ulang)** modul koneksi tunggal. Ekspor `db` (live binding) dan fungsi Firestore yang dipakai file lain, plus `useServer`, `saveActiveServer`, `clearActiveServer`, `getActiveServerId`, `getActiveConfig`. |
-| `server-1-config.js` | **(baru)** config Firebase server 1 (dipindah apa adanya) + `SERVER1_ID = "01"`. |
-| `app-mode.js` | **(baru)** `MODE_MULTI` dari `import.meta.env.VITE_MODE_MULTI`. |
-| Pendaftaran siswa | Hanya di `guru.js` (`submitNewStudent`). `login.js` **tidak** lagi mendaftarkan siswa otomatis. |
-| Pendaftaran guru | Hanya di `login.js` (`loginGuru`): jika nama+password tidak cocok, guru **didaftarkan otomatis** (lihat Risiko #2). |
-| `guru.html` + `guru.js` | Dashboard guru (5 tab: Daftar Siswa, Penilaian Esai, Buat Soal, Drop Soal, Pengaturan). Berisi tambah/hapus siswa, penilaian esai, generator prompt, Drop Soal + editor draft + publish, Export Nilai, Reset Total. |
-| `guru-pdf.js` | Ekstraksi teks PDF di browser (pdf.js dari cdnjs). Tidak memakai Firebase. |
-| `export-nilai.js` | Membuat file Excel (ExcelJS dari cdnjs) dari data yang sudah dimuat `guru.js`. Tidak memakai Firebase. |
-| `siswa.html` + `siswa.js` | Dashboard siswa: daftar modul kelasnya, status/nilai, nilai esai. |
-| `kuis.html` + `kuis.js` | Mengerjakan soal, hasil, mode review. Menyimpan hasil ke `users` dan `esai_jawaban`. |
-| `module-normalize.js` | Normalisasi/penilaian soal, validasi publish. Murni fungsi, tanpa Firebase. |
-| `sync-helpers.js` | `waitForWriteSync`, `waitForDeleteSync`, `isOnline`: menunggu konfirmasi server (bukan hanya cache lokal). Memakai `onSnapshot` dari `firebase-config.js`. |
-| `seed-modules.js` | `seedModules()` saat ini **tidak melakukan apa-apa** (hanya `console.info`); tidak menyentuh Firestore. |
-| `quiz-progress.js` | **Tidak dipakai** (tidak diimpor oleh HTML atau JS mana pun). Lihat Risiko #8. |
-| `public/sw.js`, `public/sw-register.js` | Service worker, cache `asek-cache-v4`. Tidak mencegat permintaan lintas-origin (Firebase). HTML: network-first; aset lain: cache-first. **Tidak diubah di Tahap 1.** |
-| `public/manifest.json`, ikon | PWA. |
-| `.github/workflows/deploy.yml` | Deploy GitHub Pages saat push ke `main`: `npm ci` lalu `npm run build`. Tidak menyetel `VITE_MODE_MULTI`. |
-| `firestore.rules` | Rules database data (lihat bagian 4). |
-| Heartbeat | **Tidak ditemukan** di repo (satu-satunya `setInterval` adalah jam di `siswa.js`). |
+| `index.html` + `login.js` | Halaman login siswa & guru. `login.js`: `loginSiswa`, `loginGuru` (cabang `loginGuruLegacy` untuk mode lama dan `loginGuruMulti` untuk mode multi). |
+| `auth-helpers.js` | `hashPassword` (hash lama 32-bit gaya djb2, awalan `h`; **tidak diubah**), `normalizeName` (trim + huruf kecil), `generateUid`. |
+| `crypto-hash.js` | **(baru, Tahap 2)** PBKDF2-HMAC-SHA256 (Web Crypto): `createHashRecord`, `pbkdf2Hex`, `verifySecret` (mengenali PBKDF2 dan hash lama). Satu-satunya tempat logika hash baru. |
+| `firebase-config.js` | Modul koneksi DATA tunggal. Ekspor `db` (live binding) + fungsi Firestore, `useServer`, `saveActiveServer`, `clearActiveServer`, `getActiveServerId`, `getActiveConfig`, dan (baru) `getStoredServer`. **Penjaga master** ada di sini. |
+| `server-1-config.js` | Config Firebase server 1 + `SERVER1_ID = "01"`. |
+| `master-config.js` | **(baru)** Config master (project `ludus-3cc32`, app `master`). Tanpa Analytics. |
+| `master-connection.js` | **(baru)** Koneksi master: Firestore (tanpa cache offline) + Auth. `getTeacher`, `getServer` (hanya `get`), `signInAdmin`, `signOutAdmin`, `onAdminAuthChanged`. Hanya dimuat lewat `import()` dinamis di mode multi. Tidak pernah diekspor sebagai `db`. |
+| `admin-account.js` | **(baru)** Email akun Auth admin (identitas, bukan kredensial). Lihat Risiko #19. |
+| `admin.html` + `admin.js` | **(baru)** Placeholder panel admin; isi di Tahap 3. Di mode lama langsung kembali ke login. |
+| `app-mode.js` | `MODE_MULTI` dari `VITE_MODE_MULTI`; (baru) `LEGACY_TEACHER_CODE_ENABLED = true`. |
+| `tools/buat-hash.html` | **(baru)** Alat lokal pembuat hash (tanpa jaringan, CSP ketat). Bukan entri build dan bukan di `public/`, jadi tidak masuk `dist/`. |
+| `docs/PANDUAN-MASTER.md` | **(baru)** Struktur master + cara mengisi lewat Console. |
+| Pendaftaran siswa | Hanya di `guru.js` (`submitNewStudent`). |
+| Pendaftaran guru | Mode lama: auto-register di `login.js::loginGuruLegacy` (Risiko #2). Mode multi: **tidak ada**; guru dibuat admin di master. |
+| `guru.html` + `guru.js` | Dashboard guru (5 tab). Membaca dari session hanya `role`, `uid`, `namaDisplay || nama`; **tidak** membaca dokumen guru di koleksi `users`. |
+| `guru-pdf.js`, `export-nilai.js` | Tanpa Firebase. |
+| `siswa.html` + `siswa.js`, `kuis.html` + `kuis.js` | Dashboard siswa dan kuis. |
+| `module-normalize.js`, `sync-helpers.js` | Murni fungsi / sinkronisasi tulis. |
+| `seed-modules.js` | `seedModules()` tidak melakukan apa-apa (hanya `console.info`). Pemanggilan sudah dipindah (lihat keputusan Tahap 2 no. 6). |
+| `quiz-progress.js` | Tidak dipakai (Risiko #8). |
+| `public/sw.js`, `public/sw-register.js` | Service worker, cache **`asek-cache-v5`** (naik dari v4 di Tahap 2). |
+| `.github/workflows/deploy.yml` | Deploy GitHub Pages saat push ke `main`. Tidak menyetel `VITE_MODE_MULTI`. **Tidak diubah.** |
+| Vercel (di luar repo) | Proyek `ludus-3-v`. Konfigurasi dan env tidak terlihat dari repo. **Tidak diubah.** |
+| `firestore.rules` | Rules database data (bagian 4). |
 
 ### Alur yang diaudit
 
-- **Login siswa** (`login.js`): query `users` dengan `nama`, `kelas`, `role == siswa`; bandingkan `passwordHash` dengan `hashPassword(password)`; jika cocok simpan ke `sessionStorage["user"]`, pindah ke `siswa.html`. Tidak ada auto-register siswa.
-- **Login guru** (`login.js`): memeriksa kode guru yang **ditulis langsung (hard-coded) di `login.js`**; lalu query `users` (`nama`, `role == guru`) + cocokkan hash; jika tidak cocok -> **auto-register** profil guru baru (`setDoc` + `waitForWriteSync`) lalu masuk.
-- **Reset Total** (`guru.js`, `executeReset`): kode akses **ditulis langsung di `guru.js`**; hapus semua dokumen 4 koleksi (batch 450), verifikasi kosong dengan `getDocsFromServer`, lalu `sessionStorage.clear()` **dan `localStorage.clear()`**.
-- **Kuis**: `kuis.js` menyimpan draft jawaban ke `localStorage` (`quizDraft:<uid>:<moduleId>`), hasil ke `users/<uid>.progress` (`arrayUnion`) dan esai ke `esai_jawaban`.
-- **Ekspor nilai**: murni dari data `allStudents` + `allModules` di `guru.js`.
+- **Login siswa** (`login.js`): query `users` (`nama`, `kelas`, `role == siswa`), cocokkan `hashPassword`. Di mode multi (sementara, sampai Tahap 4) siswa **selalu** disambungkan ke server 1 dan itu disimpan sebagai server aktif, agar tidak memakai server tersimpan milik guru sebelumnya di perangkat yang sama.
+- **Login guru, mode lama** (`MODE_MULTI` false): persis seperti sebelumnya (kode guru bawaan di kode, query `users`, auto-register), di balik `LEGACY_TEACHER_CODE_ENABLED`.
+- **Login guru, mode multi**: lihat bagian 7 (keputusan Tahap 2).
+- **Reset Total** (`guru.js`, `executeReset`): kode akses ditulis langsung di `guru.js`; hapus semua dokumen 4 koleksi pada `db` aktif; lalu `sessionStorage.clear()` **dan `localStorage.clear()`**. Tidak diubah (Risiko #1, #6).
+- **Kuis** dan **Ekspor nilai**: tidak berubah.
 
-(Nilai kode guru dan kode Reset Total **sengaja tidak disalin ke dokumen ini**; keduanya ada di kode dan harus dinonaktifkan/diganti saat mode multi. Lihat Risiko #1.)
+(Nilai kode guru bawaan dan kode Reset Total **sengaja tidak disalin ke dokumen ini**.)
 
-## 4. Koleksi Firestore yang benar-benar dipakai
+## 4. Koleksi Firestore (database DATA)
 
-Diverifikasi dari seluruh kode: **hanya empat**, sama dengan perkiraan.
-
-| Koleksi | Dipakai oleh | Isi |
-|---|---|---|
-| `users` | login, guru, siswa, kuis | Siswa dan guru (dibedakan field `role`). |
-| `modules` | guru (publish), siswa, kuis | Modul yang sudah diterapkan ke siswa. |
-| `modul_draft` | guru | Draft modul; setelah publish `status = "diterapkan"`. |
-| `esai_jawaban` | kuis, siswa, guru | Jawaban esai + penilaian. |
-
-Koleksi `quiz_drafts` hanya disebut di `quiz-progress.js` (file yang tidak dipakai) dan **tidak ada** di `firestore.rules`, jadi akan ditolak jika suatu hari file itu diaktifkan.
+Hanya empat: `users` (siswa dan guru lama), `modules`, `modul_draft`, `esai_jawaban`. `quiz_drafts` hanya di `quiz-progress.js` (tidak dipakai) dan tidak ada di `firestore.rules`.
 
 `firestore.rules` (data): `users` dan `esai_jawaban` terbuka baca/tulis/hapus untuk semua; `modules` baca/buat/hapus terbuka, update ditolak; `modul_draft` update hanya jika `status == draft`; sisanya ditolak.
 
-## 5. Session user (`sessionStorage["user"]`)
+Koleksi **MASTER** (`servers`, `teachers`): lihat `docs/PANDUAN-MASTER.md`.
 
-Objek JSON = dokumen `users/<id>` apa adanya + (saat login) field `id` = id dokumen (sama dengan `uid`). Dibaca oleh `guru.js`, `siswa.js`, `kuis.js`.
+## 5. Session
 
-**Siswa** (dibuat `guru.js::submitNewStudent`):
-`{ id, uid, nama (normalisasi: huruf kecil), namaDisplay, passwordHash, kelas (teks "3"-"6"), role: "siswa", createdAt, createdBy (uid guru), progress?: [...], seenModules?: [...] }`
+### `sessionStorage["user"]`
 
-**Guru** (dibuat auto-register `login.js`):
-`{ uid, nama (normalisasi), namaDisplay, passwordHash, role: "guru", isGuru: true, createdAt }`
+Objek JSON = dokumen `users/<id>` apa adanya + (saat login) `id`. Dibaca `guru.js`, `siswa.js`, `kuis.js`.
 
-Bergantung pada:
-- `guru.js`: `role === "guru"` (kalau bukan -> kembali ke `index.html`), `uid`, `namaDisplay || nama`.
-- `siswa.js`: `role === "siswa"`, `uid`, `kelas`, `namaDisplay || nama`, `progress`, `seenModules`; **menulis ulang session** dengan `{ ...user, ...dataFirestore }` tiap ada perubahan profil.
-- `kuis.js`: `role === "siswa"`, `uid`, `kelas`, `progress`, `namaDisplay || nama`.
+**Siswa** (`guru.js::submitNewStudent`): `{ id, uid, nama, namaDisplay, passwordHash, kelas, role: "siswa", createdAt, createdBy, progress?, seenModules? }`
 
-Kunci penyimpanan lain: `sessionStorage` `activeModule`, `activeProgress`, `promptTargetCounts`; `localStorage` `quizDraft:<uid>:<moduleId>`.
+**Guru, mode lama** (auto-register): `{ uid, nama, namaDisplay, passwordHash, role: "guru", isGuru: true, createdAt }`
 
-Perubahan yang aman untuk tahap berikut: **menambah** field (mis. `serverId`) ke objek session. Jangan mengubah nama/bentuk field yang ada. Admin belum punya bentuk session; `guru.js` akan mengusir `role` selain `guru` (perlu penanganan di Tahap 3).
+**Guru, mode multi** (dari master, Tahap 2): `{ id, uid, nama, namaDisplay, role: "guru", isGuru: true, serverId, createdAt }` dengan `id = uid = "t_" + nama ternormalisasi` (deterministik). **Tidak** memuat `passwordHash` atau kode. Field tambahan `serverId` (kode 2 digit).
 
-## 6. Risiko yang ditemukan
+Bergantung pada: `guru.js` -> `role === "guru"`, `uid`, `namaDisplay || nama`; `siswa.js`/`kuis.js` -> lihat versi Tahap 1 (tidak berubah).
 
-1. **Dua kode rahasia ada di kode klien** (kode guru di `login.js`, kode Reset Total di `guru.js`). Siapa pun yang membuka sumber halaman bisa membacanya. Harus dinonaktifkan/diganti di mode multi (SPEC bagian 4).
-2. **Auto-register guru**: siapa pun yang tahu kode guru bisa membuat akun guru dengan nama dan password apa saja. Nonaktifkan saat `MODE_MULTI` aktif (SPEC bagian 4).
-3. **Rules data terbuka** (`users` baca/tulis/hapus untuk semua): siapa pun yang punya config klien bisa membaca semua profil termasuk `passwordHash`, atau menghapus data. Tercatat sebagai utang keamanan Tahap 5 (SPEC bagian 7).
-4. **Hash lemah**: `hashPassword` 32-bit tanpa salt, mudah ditebak/bertabrakan. Tahap 2 menambah PBKDF2 sambil tetap mengenali hash lama.
-5. **Session menyimpan seluruh dokumen user termasuk `passwordHash`** di `sessionStorage`.
-6. **Reset Total memanggil `localStorage.clear()`**: di mode multi ini juga menghapus server aktif tersimpan (`ludus.activeServer`) dan draft kuis perangkat itu. Setelah reset pengguna dikembalikan ke `index.html`, jadi harus login ulang (butuh online untuk master). Tahap 5: ganti dengan penghapusan kunci tertentu saja. Tidak diubah di Tahap 1 karena di mode false tidak ada kunci itu (perilaku identik). Reset Total memakai `db` aktif, jadi **master tidak boleh pernah diakses lewat `db`** (lihat keputusan teknis 3).
-7. **Referensi/listener menempel pada `db` saat dibuat.** `guru.js` membuat banyak `onSnapshot` saat dimuat. Jika `useServer()` dipanggil setelah itu, listener tetap di database lama. Untuk admin yang berpindah server (Tahap 3): panggil `useServer()` lebih dulu dan buat ulang/lepas listener, atau muat ulang halaman.
-8. **`quiz-progress.js` yatim**: tidak diimpor, ada `return` di tingkat atas (akan SyntaxError sebagai modul), dan koleksinya tidak ada di Rules. Jangan diaktifkan tanpa perbaikan. Tidak disentuh.
-9. **Pengecekan duplikat siswa** di `guru.js` menolak nama+kelas yang sama **berapa pun passwordnya**, lebih ketat dari SPEC bagian 5 (nama+kelas+password identik). Atur di Tahap 4.
-10. **SDK Firebase dari CDN, bukan npm**: halaman butuh jaringan untuk memuat SDK pertama kali; service worker tidak menyimpannya (lintas-origin). Firebase Auth untuk admin (Tahap 2) harus dari CDN yang sama dan versi yang sama (10.12.2).
-11. `siswa.js` dan `kuis.js` mengarahkan ke login saat tidak ada session tetapi **tidak berhenti** (tidak ada `return`), sehingga bisa melempar galat sebelum pengalihan selesai. Sudah begitu sebelumnya; tidak mengganggu fungsi.
-12. Rules tiap database data **dipublikasikan manual** di Firebase Console (tidak ada `firebase.json`). Setiap server baru harus diberi Rules ini.
-13. `vite.config.js` tidak menyetel `base`. Jika situs dilayani dari subpath, jalur aset bisa bermasalah. Tidak diubah; tampaknya sudah berjalan seperti yang ada.
+Karena `guru.js` tidak membaca dokumen guru di `users`, **tidak ada dokumen guru yang dibuat di server data** saat login mode multi (tidak perlu; tugas E terpenuhi tanpa menulis apa pun ke server).
 
-## 7. Keputusan teknis Tahap 1
+### Penanda sesi admin
 
-1. **`firebase-config.js` dipertahankan sebagai modul koneksi** (path sama), sehingga `login.js`, `guru.js`, `siswa.js`, `kuis.js`, `sync-helpers.js` dan lainnya **tidak diubah sama sekali**. Semua ekspor lama tetap ada; `db` kini `let` dengan live binding.
-2. **Server 1 tetap memakai app `[DEFAULT]`** Firebase, persis seperti sebelumnya, agar cache IndexedDB dan tulisan tertunda di perangkat siswa tidak terputus. Server lain memakai app bernama `server-<projectId>`.
-3. **Master akan punya koneksi sendiri (modul terpisah, Tahap 2), tidak pernah diekspor sebagai `db`.** Dengan begitu Reset Total, Export, dan semua kode lama tidak mungkin menyentuh master.
-4. **`MODE_MULTI`** dibaca `import.meta.env.VITE_MODE_MULTI`; hanya teks `true` yang mengaktifkan. Tidak diset = false. Workflow deploy tidak menyetelnya.
-5. **Server aktif di `localStorage`** kunci `ludus.activeServer` = `{ serverId, config, savedAt }`. Dibaca **sinkron saat `firebase-config.js` dimuat**, hanya jika `MODE_MULTI` true. Jika kosong/rusak -> server 1. Di `MODE_MULTI` false kunci ini tidak pernah dibaca maupun ditulis (`saveActiveServer`/`clearActiveServer` tidak melakukan apa-apa).
-6. `useServer(config, serverId?)` memvalidasi config (butuh `apiKey`, `projectId`, `appId`), hanya meneruskan field config Firebase yang dikenal, menyalakan persistensi offline sekali per database, memperbarui `db`. `useServer` **tidak** menyimpan ke `localStorage`; penyimpanan dilakukan terpisah oleh `saveActiveServer` agar pemanggil yang memutuskan kapan (setelah login berhasil).
-7. Belum ada alur login yang memanggil `useServer`/`saveActiveServer`; itu pekerjaan Tahap 2 dan 4. Di dev dengan `MODE_MULTI` aktif tersedia `window.__ludusConn` (hanya `npm run dev`, tidak ikut build produksi) untuk uji manual.
-8. **Service worker tidak diubah** (tidak ada aset yang di-precache berubah; HTML network-first sehingga bundel baru dengan nama ber-hash langsung terpakai). Naikkan `CACHE_NAME` bila suatu tahap mengubah aset yang di-precache (SPEC bagian 8).
-9. `.gitignore` ditambahkan (sebelumnya tidak ada): `node_modules/`, `dist/`, `.env.local`, `.env.*.local`; plus `.env.example`.
+`sessionStorage["ludus.adminSession"]` = `{ role: "admin", at }`. Hanya penunjuk UI; akses nyata ditentukan sesi Firebase Auth (persistensi sesi tab) dan Rules master. `sessionStorage["user"]` dihapus saat sesi admin dimulai, dan sebaliknya. Logout admin (`admin.js::adminLogout`) memanggil `signOut` Auth master dan menghapus penanda.
+
+### Kunci `localStorage` (mode multi saja)
+
+- `ludus.activeServer` = `{ serverId, config, savedAt }` (Tahap 1).
+- `ludus.teacherCache` = salinan dokumen guru terakhir yang berhasil login (id, namaDisplay, hash, salt, iterasi, kodeHash, kodeSalt, serverId). Hanya untuk verifikasi login offline. Isinya sama dengan data yang memang dapat di-`get` publik dari master.
+
+## 6. Risiko
+
+Status ringkas: #2 tertutup di mode multi; #15 **ditutup**; #4 sebagian (PBKDF2 tersedia, data lama belum dimigrasi); sisanya terbuka. Catatan seedModules (Tahap 1) **ditutup**.
+
+1. **Dua kode rahasia ada di kode klien** (kode guru bawaan di `login.js::loginGuruLegacy`, kode Reset Total di `guru.js`). Di mode multi kode guru bawaan **tidak pernah dipakai**; kode Reset Total masih berlaku (putuskan bersama pemilik, kandidat Tahap 5). Di mode lama keduanya tetap ada.
+2. **Auto-register guru**: nonaktif di mode multi (jalur tidak dijangkau). Di mode lama tetap ada selama `LEGACY_TEACHER_CODE_ENABLED = true`.
+3. **Rules data terbuka**: utang keamanan Tahap 5 (SPEC bagian 7).
+4. **Hash lemah (lama)**: `hashPassword` 32-bit tetap dipakai siswa dan mode lama. Hash PBKDF2 baru dipakai guru di master. Migrasi siswa: Tahap 4/5.
+5. **Session menyimpan seluruh dokumen user termasuk `passwordHash`** (untuk siswa dan guru mode lama). Session guru mode multi tidak memuat hash.
+6. **Reset Total memanggil `localStorage.clear()`**: di mode multi menghapus `ludus.activeServer` dan `ludus.teacherCache` (dan draft kuis). Tahap 5: ganti dengan penghapusan kunci tertentu. Reset Total memakai `db` aktif; **master tidak pernah bisa menjadi `db`** (Risiko #15).
+7. **Referensi/listener menempel pada `db` saat dibuat.** Untuk admin yang berpindah server (Tahap 3): panggil `useServer()` lebih dulu dan buat ulang/lepas listener, atau muat ulang halaman.
+8. **`quiz-progress.js` yatim**: tidak diimpor, `return` di tingkat atas. Tidak disentuh.
+9. **Pengecekan duplikat siswa** di `guru.js` lebih ketat dari SPEC bagian 5. Atur di Tahap 4.
+10. **SDK Firebase dari CDN**: butuh jaringan pada pemuatan pertama; service worker tidak menyimpannya. Firebase Auth admin memakai CDN dan versi yang sama (10.12.2).
+11. `siswa.js` dan `kuis.js` tidak berhenti setelah mengarahkan ke login. Tidak mengganggu fungsi.
+12. Rules tiap database data dipublikasikan manual di Firebase Console. Setiap server baru harus diberi Rules ini.
+13. `vite.config.js` tidak menyetel `base`. Bila situs dilayani dari subpath (mis. GitHub Pages project site), jalur aset bisa bermasalah. Belum diketahui hosting mana yang dipakai siswa.
+14. **Variabel environment Vercel tidak terlihat dari repo.** Jika `VITE_MODE_MULTI=true` pernah disetel di Vercel (Production atau Preview), build dari situ aktif mode multi. **Tindakan pemilik:** periksa Settings > Environment Variables (semua environment): untuk Production tidak boleh ada. Untuk menguji mode multi di Preview, setel **hanya** di environment Preview dan hapus setelah uji. Tidak ada penjaga build di repo karena `deploy.yml`/konfigurasi deploy tidak boleh diubah.
+15. **DITUTUP (Tahap 2).** `useServer()` dan `saveActiveServer()` melempar error untuk config dengan `projectId` `ludus-3cc32` (juga `appId` master). Server aktif tersimpan yang menunjuk ke master ditolak: kuncinya dihapus dan aplikasi kembali ke server 1 (halaman tidak mati). Master hanya lewat `master-connection.js`.
+16. **`docs/SPEC.md` memuat alamat email pemilik**. Identitas, bukan kredensial. `server-1-config.js` memuat `apiKey` web Firebase (config klien publik). Pastikan API key dibatasi di Google Cloud Console.
+17. Pemindai rahasia GitHub tidak dapat dipakai (GHAS tidak aktif); pemeriksaan rahasia pada diff dilakukan dengan membaca manual.
+18. **`guru.html` tidak memeriksa kecocokan `serverId` session dengan server aktif.** Bila `ludus.activeServer` terhapus di perangkat (mis. `localStorage.clear()`) sementara session guru masih ada, `guru.html` akan jatuh ke server 1 secara diam-diam. Perlu penjaga di Tahap 5 (isolasi guru): bandingkan `user.serverId` dengan `getActiveServerId()` dan paksa login ulang bila beda.
+19. **Alamat email akun Auth admin ada di kode** (`admin-account.js`). Firebase Auth butuh email saat sign-in dan SPEC bagian 3 tidak menyediakan sumber lain. Alamat ini sudah ada di `docs/SPEC.md`; yang rahasia (password akun) tidak ada di kode. **Keputusan pemilik:** terima, atau sediakan sumber lain (file itu satu-satunya tempat yang perlu diubah). Nama login, password, dan kode admin tidak ada di kode.
+20. **Percobaan login guru yang gagal juga mencoba sign-in admin** (urutan SPEC bagian 3). Firebase Auth dapat memberi `too-many-requests` sementara, dan itu ikut mengunci akun admin sungguhan bila ada orang iseng mencoba berulang. Pemantauan/pembatasan: Tahap 5.
+21. **Login offline guru** memakai `ludus.teacherCache` + `ludus.activeServer`: hanya bila nama sama dengan guru terakhir dan password+kode cocok dengan cache. Guru yang dinonaktifkan di master tetap bisa masuk offline dari perangkat itu sampai cache terhapus/online lagi.
+22. **Waktu PBKDF2 belum diukur di HP sungguhan.** 100.000 iterasi (dua hash per login) adalah perkiraan. Ukur di HP termurah sekolah sebelum go-live; iterasi disimpan per dokumen sehingga dapat disesuaikan.
+23. `crypto.subtle` butuh konteks aman (HTTPS atau localhost). Dev server lewat IP LAN tanpa HTTPS di HP tidak bisa memverifikasi PBKDF2.
+24. **`tools/buat-hash.html` tidak ikut build** karena tidak ada di `input` Vite dan bukan di `public/`. Konfigurasi Vercel tidak terlihat; **tindakan pemilik:** setelah deploy, pastikan `/tools/buat-hash.html` tidak terbuka di situs (Output Directory Vercel harus `dist`).
+25. Sesi Firebase Auth admin bertahan selama tab bila admin pergi dari `admin.html` tanpa menekan Keluar (mis. tombol kembali). Tahap 3: bersihkan saat meninggalkan panel.
+
+## 7. Keputusan teknis
+
+### Tahap 1 (tetap berlaku)
+
+1. `firebase-config.js` tetap modul koneksi DATA; ekspor lama tetap; `db` live binding.
+2. Server 1 tetap app `[DEFAULT]` (cache IndexedDB perangkat siswa tetap terbaca). Server lain: app bernama `server-<projectId>`.
+3. Master punya koneksi sendiri (kini `master-connection.js`), tidak pernah diekspor sebagai `db`.
+4. `MODE_MULTI` dari `import.meta.env.VITE_MODE_MULTI`; hanya teks `true` yang mengaktifkan.
+5. Server aktif di `localStorage["ludus.activeServer"]`, dibaca sinkron saat modul dimuat, hanya bila `MODE_MULTI`.
+6. `useServer(config, serverId?)` memvalidasi config, tidak menyimpan; penyimpanan oleh `saveActiveServer`.
+7. Di dev dengan mode multi tersedia `window.__ludusConn` (tidak ikut build produksi).
+
+### Tahap 2
+
+1. **App master** bernama `master` (project `ludus-3cc32`), Firestore + Auth, tanpa Analytics, **tanpa cache offline** Firestore (dokumen `teachers` berisi hash). Dimuat lewat `import()` dinamis hanya di mode multi, jadi di mode lama tidak ada kode master yang berjalan.
+2. **Hash PBKDF2-HMAC-SHA256, 100.000 iterasi, salt acak 16 byte (hex), hasil 32 byte (hex).** Alasan: login guru menghitung dua hash (password dan kode); di HP sederhana 100.000 putaran masih terasa cepat (perkiraan 0,2-0,8 detik per hash), sedangkan angka server (600.000) bisa >3 detik. Iterasi disimpan per dokumen (`iterasi`), sehingga bisa dinaikkan tanpa merusak data lama. Rahasia di-trim + NFC (sama dengan `hashPassword` lama yang juga men-trim). `hashPassword` lama dipertahankan; `verifySecret` mengenali keduanya.
+3. **Struktur master** didokumentasikan di `docs/PANDUAN-MASTER.md` (SPEC bagian 6). `serverId` guru = kode 2 digit = id dokumen `servers/{kode}`.
+4. **Alur `loginGuruMulti`**: (a) `get teachers/{nama ternormalisasi}`; cocokkan hash password **dan** kode (keduanya selalu dihitung), pastikan `aktif === true` dan `serverId` 2 digit; (b) `get servers/{serverId}`, wajib `aktif === true` dan ada `config`; (c) `useServer` -> `saveActiveServer` (gagal menyimpan = batal, agar tidak jatuh ke server 1) -> simpan cache guru -> buat session -> `seedModules()` -> `guru.html`; (d) bila dokumen guru tidak ada/tidak cocok/tidak aktif: sign-in admin (Auth, password dirangkai saat runtime: nama trim+huruf kecil `|` password `|` kode); berhasil -> penanda sesi admin -> `admin.html`; (e) gagal -> pesan umum "Nama, password, atau kode salah." (yang berbeda hanya: gagal jaringan, `too-many-requests`, dan "server belum aktif" yang hanya muncul setelah kredensial guru benar); (f) master tak terjangkau -> login offline lewat cache (Risiko #21).
+5. **Jalur lama dipertahankan** di `loginGuruLegacy`, di balik `LEGACY_TEACHER_CODE_ENABLED` (true), dan **tidak pernah dijangkau saat `MODE_MULTI` true**. Tidak ada auto-register dan tidak ada kode bawaan di mode multi.
+6. **`seedModules()`**: mode lama dipanggil saat halaman dimuat (sama seperti sebelumnya). Mode multi: tidak saat halaman dimuat; hanya dari `startTeacherSession` setelah server ditentukan; tidak untuk admin; tidak pernah ke master (fungsinya sendiri memang tidak menyentuh Firestore). Catatan Tahap 1 tentang ini **ditutup**.
+7. **Penjaga master** di `firebase-config.js` (Risiko #15).
+8. **Admin**: satu akun Firebase Auth; persistensi sesi tab (`browserSessionPersistence`); placeholder `admin.html`; `vite.config.js` mendapat satu entri `admin`. Di mode lama `admin.html` langsung kembali ke login dan tidak memuat Auth.
+9. **Login siswa mode multi (sementara)**: selalu server 1 (lihat bagian 3). Tahap 4 menggantikannya.
+10. **Service worker** `asek-cache-v4` -> `v5` (SPEC bagian 8: rilis ini mengubah aset).
+11. **`.gitignore`** kini mengabaikan `.env` dan `.env.*` (kecuali `.env.example`) agar `VITE_MODE_MULTI=true` tidak ter-commit (temuan review PR #4).
+12. **Tidak diubah**: `deploy.yml`, konfigurasi dan env Vercel, `auth-helpers.js`, `guru.js`, `guru.html`, `siswa.js`, `kuis.js`, `sync-helpers.js`, `firestore.rules`.
 
 ## 8. Menjalankan dan membuild
 
@@ -133,21 +166,47 @@ npm run build      # hasil di dist/
 
 Mode multi-database (hanya untuk uji):
 
-1. Buat file `.env.local` di akar repo (tidak ikut commit) berisi satu baris: `VITE_MODE_MULTI=true`
-2. `npm run dev` atau `npm run build` (nilai dibaca saat dev server/build dimulai; restart bila diubah).
-3. Untuk memastikan flag aktif: di konsol browser (hanya dev) `window.__ludusConn` ada; tidak ada berarti flag tidak aktif.
-4. Hapus `.env.local` (atau set `false`) untuk kembali ke mode lama.
+1. **Lokal:** buat `.env.local` di akar repo (tidak ikut commit) berisi satu baris `VITE_MODE_MULTI=true`; `npm run dev` (restart bila diubah). Hapus file itu untuk kembali ke mode lama.
+2. **Preview Vercel:** pemilik menyetel `VITE_MODE_MULTI=true` **hanya di environment "Preview"** (Settings > Environment Variables), lalu redeploy preview branch. Hapus setelah uji. **Jangan** di "Production".
+3. Pastikan flag aktif: di konsol browser (hanya dev) `window.__ludusConn` ada. Di build non-dev: halaman login mode multi tidak memanggil master sampai tombol Masuk guru ditekan; periksa tab Network ada permintaan ke `firestore.googleapis.com` project `ludus-3cc32` saat login guru.
+4. Siapkan data master dulu (`docs/PANDUAN-MASTER.md`): `servers/01`, satu `teachers/{nama}`, akun Auth admin.
 
-**Jangan** menyetel `VITE_MODE_MULTI` di `deploy.yml`, repository variables, atau secrets sebelum Tahap 6.
+**Jangan** menyetel `VITE_MODE_MULTI` di `deploy.yml`, repository variables/secrets, maupun Environment Variables Vercel Production sebelum Tahap 6.
 
-## 9. Daftar kerja Tahap 2 (master + login guru)
+## 9. Daftar kerja Tahap 3 (panel admin)
 
-- Modul koneksi **master terpisah** (app Firebase bernama sendiri, project `ludus-3cc32`), tidak diekspor sebagai `db`. Muat Firebase Auth dari CDN yang sama (10.12.2).
-- Hash PBKDF2 (Web Crypto, salt, iterasi) di modul baru; `auth-helpers.js` tetap untuk mengenali hash lama.
-- Login guru di mode multi: baca `teachers/{nama dinormalisasi}` (get) -> cocokkan PBKDF2 (password dan kode); jika tidak ada/tidak cocok -> sign-in admin Firebase Auth (password dirangkai saat runtime, SPEC bagian 3); jika gagal -> pesan umum. Setelah sukses: `useServer(config server guru, serverId)` + `saveActiveServer`, simpan session (tambah `serverId`), arahkan ke `guru.html`.
-- Nonaktifkan di mode multi: kode guru bawaan di `login.js` dan auto-register guru. Di mode false: **biarkan persis seperti sekarang**.
-- Pindahkan `seedModules()` agar tidak jalan saat halaman login dimuat di mode multi (saat ini tidak berbuat apa-apa, tidak menyentuh Firestore).
-- Jalur offline: jika master tak terjangkau dan `ludus.activeServer` ada, pakai itu.
-- Kode Reset Total di `guru.js`: di mode multi tidak boleh memakai nilai hard-coded; putuskan bersama pemilik (SPEC tidak menentukan; kandidat Tahap 5).
-- Perbarui Rules/dokumentasi master sesuai SPEC bagian 6; jangan menyimpan kredensial di repo.
-- Waspadai: ganti `localStorage.clear()` di Reset Total (Risiko #6) sebelum mode multi dipakai nyata.
+- Isi `admin.html`/`admin.js` (placeholder). Gunakan `master-connection.js` (`getMasterDb()`, `getMasterAuth()`); jangan membuat koneksi master lain dan jangan mengekspor master sebagai `db`.
+- Fungsi admin (SPEC bagian 3): mendaftarkan guru (nama, password, kode guru, serverId; hash PBKDF2 lewat `crypto-hash.js::createHashRecord`, jangan simpan rahasia asli), reset password/kode guru, melihat data tiap server dengan menyambung ke **satu** server pada satu waktu, mendaftarkan siswa ke server tertentu (akhiran 2 digit bisa menunggu Tahap 4). Admin tidak melihat password/kode asli dan tidak menyalin data antar database.
+- Saat admin berpindah server: panggil `useServer()` sebelum membuat referensi/listener, atau muat ulang halaman (Risiko #7). `useServer` menolak master (Risiko #15).
+- Bersihkan sesi Auth saat admin meninggalkan panel (Risiko #25).
+- Putuskan Risiko #19 (email admin di kode) dengan pemilik.
+- Waspadai Risiko #18 dan #20 saat merancang isolasi (Tahap 5).
+
+## 10. Yang belum diuji
+
+- **Tahap 1 (dari review PR #4):** `npm run build` belum pernah dijalankan oleh pembuatnya; hanya komentar Vercel "Ready" di PR #4. Hasil Actions pada merge ke `main` perlu dilihat di tab Actions.
+- **Tahap 2:** `npm run build` **belum dijalankan** (lingkungan penulis tanpa jaringan/npm). Yang sudah dijalankan: uji unit `crypto-hash.js` di Node (vektor PBKDF2 dibandingkan dengan `node:crypto`, verifikasi benar/salah, hash lama, data rusak). Semua alur browser (login, master, admin, mode multi, offline) **belum diuji**.
+
+### Checklist uji manual
+
+**A. Bukti `MODE_MULTI` false tidak mengubah apa pun** (database uji; `VITE_MODE_MULTI` tidak diset, tanpa `.env.local`):
+- [ ] `npm ci && npm run build` sukses; `dist/` berisi `index.html`, `siswa.html`, `kuis.html`, `guru.html`, `admin.html`; **tidak ada** `tools/` dan `buat-hash.html`.
+- [ ] `npm run dev`: halaman login terbuka tanpa galat konsol; **tidak ada** permintaan jaringan ke `ludus-3cc32` (DevTools > Network, filter `ludus-3cc32`) di halaman mana pun, termasuk setelah login guru.
+- [ ] DevTools > Application > Local Storage: tidak ada `ludus.activeServer` dan `ludus.teacherCache`; Session Storage tidak ada `ludus.adminSession`.
+- [ ] Login siswa benar/salah; login guru lama (kode bawaan benar -> masuk, kode salah -> "Kode Guru salah. Akses ditolak.", nama baru -> auto-register seperti dulu).
+- [ ] Menu guru: Daftar Siswa (tambah, hapus), Penilaian Esai, Buat Soal, Drop Soal (validasi, Terapkan, Periksa, Gunakan), Export Nilai; kuis end-to-end; Reset Total (hanya database uji).
+- [ ] Offline: muat halaman siswa, matikan jaringan, muat ulang; data cache tetap tampil.
+- [ ] Buka `/admin.html` langsung: langsung kembali ke login.
+- [ ] Service worker: setelah deploy, cache `asek-cache-v5` ada dan `asek-cache-v4` terhapus.
+
+**B. Mode multi** (lokal `.env.local` atau Preview Vercel; setelah data master siap):
+- [ ] Login guru terdaftar benar -> `guru.html`; Local Storage punya `ludus.activeServer` (serverId guru) dan `ludus.teacherCache`; data yang tampil dari server guru itu; tidak ada permintaan tulis ke master.
+- [ ] Session guru (`sessionStorage["user"]`) memuat `serverId` dan **tidak** memuat `passwordHash`.
+- [ ] Salah password / salah kode / nama tak terdaftar: pesan sama "Nama, password, atau kode salah." (tidak ada beda).
+- [ ] Guru dengan `aktif=false`: pesan umum yang sama. Server `aktif=false` dengan kredensial guru benar: "Server untuk akun ini belum aktif."
+- [ ] Login admin (nama, password, kode admin) -> `admin.html` "Masuk sebagai admin."; Session Storage punya `ludus.adminSession`; **tidak** ada `user`. Tombol Keluar -> kembali ke login, `ludus.adminSession` hilang, `auth.currentUser` null.
+- [ ] Login siswa di mode multi tetap ke server 1 walau sebelumnya guru server lain login di perangkat itu.
+- [ ] Penjaga master: di konsol dev `window.__ludusConn.useServer({apiKey:"x",projectId:"ludus-3cc32",appId:"y"})` melempar error; menyimpan `ludus.activeServer` dengan projectId master lalu muat ulang: kunci terhapus dan app tersambung ke server 1.
+- [ ] Offline: setelah login guru sukses, matikan jaringan, muat ulang halaman login, login guru yang sama -> masuk; nama lain atau password salah -> gagal.
+- [ ] `seedModules()`: di halaman login mode multi konsol **tidak** menampilkan pesan seed sebelum login; tampil setelah login guru; tidak tampil saat login admin.
+- [ ] Hash: guru baru buatan `tools/buat-hash.html` bisa login; waktu login di HP termurah terasa wajar (Risiko #22).

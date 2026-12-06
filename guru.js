@@ -1,4 +1,4 @@
-// LUDUS — Versi 2.1 (pembahasan + peninjauan guru)
+// LUDUS — Versi 2.2 (pembahasan + peninjauan guru + export nilai ke Excel)
 import {
   db,
   collection,
@@ -27,6 +27,7 @@ import {
 } from "./module-normalize.js";
 import { hashPassword, normalizeName, generateUid } from "./auth-helpers.js";
 import { waitForWriteSync, waitForDeleteSync, isOnline } from "./sync-helpers.js";
+import { exportNilaiExcel } from "./export-nilai.js";
 
 const user = JSON.parse(sessionStorage.getItem("user") || "null");
 if (!user || user.role !== "guru") {
@@ -256,6 +257,7 @@ onSnapshot(query(collection(db, "users"), where("role", "==", "siswa")), (snap) 
   snap.forEach((d) => allStudents.push({ id: d.id, ...d.data() }));
   renderTabs();
   renderStudents();
+  refreshExportStudents();
 });
 
 onSnapshot(collection(db, "modules"), (snap) => {
@@ -1659,6 +1661,101 @@ window.edPublish = async function () {
     soal: ed.data.soal,
   });
   if (done) leaveEditor(ed);
+};
+
+// ============ TAB: PENGATURAN — EXPORT NILAI (Versi 2.2) ============
+// Data siswa/modul memakai allStudents & allModules yang sudah live dari Firestore.
+// Pembuatan file Excel ada di export-nilai.js.
+function refreshExportStudents() {
+  const sel = document.getElementById("exportSiswa");
+  const kelasEl = document.getElementById("exportKelas");
+  if (!sel || !kelasEl) return;
+
+  const previous = sel.value;
+  const list = allStudents
+    .filter((s) => String(s.kelas) === String(kelasEl.value))
+    .sort((a, b) =>
+      String(a.namaDisplay || a.nama).localeCompare(String(b.namaDisplay || b.nama), "id", { sensitivity: "base" })
+    );
+
+  sel.innerHTML = list.length
+    ? list.map((s) => `<option value="${escAttr(s.id)}">${escapeHtml(s.namaDisplay || s.nama)}</option>`).join("")
+    : '<option value="">(belum ada siswa di kelas ini)</option>';
+
+  if (list.some((s) => s.id === previous)) sel.value = previous;
+}
+
+window.exportScopeChanged = function () {
+  const scope = document.getElementById("exportScope").value;
+  document.getElementById("exportKelasWrap").style.display = scope === "semua" ? "none" : "";
+  document.getElementById("exportSiswaWrap").style.display = scope === "siswa" ? "" : "none";
+  if (scope === "siswa") refreshExportStudents();
+};
+
+window.exportKelasChanged = function () {
+  refreshExportStudents();
+};
+
+function showExportMsg(msg, kind) {
+  const el = document.getElementById("exportMsg");
+  if (!msg) {
+    el.style.display = "none";
+    return;
+  }
+  el.textContent = msg;
+  el.classList.add("show");
+  el.style.display = "block";
+  if (kind === "ok") {
+    el.style.background = "var(--success-light)";
+    el.style.color = "var(--success-dark)";
+  } else if (kind === "wait") {
+    el.style.background = "var(--accent-light)";
+    el.style.color = "#92400e";
+  } else {
+    el.style.background = "";
+    el.style.color = "";
+  }
+}
+
+window.exportNilai = async function () {
+  const btn = document.getElementById("btnExportNilai");
+  const scope = document.getElementById("exportScope").value;
+  const kelas = document.getElementById("exportKelas").value;
+  const studentId = document.getElementById("exportSiswa").value;
+  const dari = document.getElementById("exportDari").value;
+  const sampai = document.getElementById("exportSampai").value;
+
+  if (scope === "siswa" && !studentId) {
+    showExportMsg("Pilih siswa terlebih dahulu.", "error");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Menyiapkan file...";
+  showExportMsg("Menyiapkan file Excel...", "wait");
+
+  try {
+    const res = await exportNilaiExcel({
+      students: allStudents,
+      modules: allModules,
+      scope,
+      kelas,
+      studentId,
+      dari,
+      sampai,
+      guruNama: user.namaDisplay || user.nama,
+    });
+    showExportMsg(
+      `✔ ${res.filename} berhasil dibuat (${res.studentCount} siswa, ${res.entryCount} data modul). Cek folder Unduhan.`,
+      "ok"
+    );
+  } catch (err) {
+    console.error("Gagal export nilai:", err);
+    showExportMsg("Gagal membuat file: " + (err && err.message ? err.message : err), "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Unduh Excel";
+  }
 };
 
 // ============ TAB: PENGATURAN (RESET TOTAL) ============

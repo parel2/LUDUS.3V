@@ -105,6 +105,49 @@
 
     <div class="tab-content" id="tabPengaturan">
       <h2 class="page-title">Pengaturan</h2>
+
+      <!-- LUDUS Versi 2.2: Export Nilai -->
+      <div class="card" style="max-width:600px; margin-bottom:20px;">
+        <h3 style="margin-bottom:6px;">Export Nilai ke Excel</h3>
+        <p style="color:var(--text-muted); margin-bottom:16px; font-size:0.92rem;">Unduh rekap nilai sebagai file Excel (.xlsx) untuk arsip pribadi guru: per semester, per bulan, atau per sesi kelas.</p>
+
+        <div class="form-group">
+          <label for="exportScope">Yang ingin diexport</label>
+          <select id="exportScope" onchange="exportScopeChanged()">
+            <option value="siswa">Satu siswa</option>
+            <option value="kelas" selected>Satu kelas</option>
+            <option value="semua">Semua siswa</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="exportKelasWrap">
+          <label for="exportKelas">Kelas</label>
+          <select id="exportKelas" onchange="exportKelasChanged()">
+            <option value="3">Kelas 3</option>
+            <option value="4">Kelas 4</option>
+            <option value="5">Kelas 5</option>
+            <option value="6">Kelas 6</option>
+          </select>
+        </div>
+
+        <div class="form-group" id="exportSiswaWrap" style="display:none;">
+          <label for="exportSiswa">Siswa</label>
+          <select id="exportSiswa"></select>
+        </div>
+
+        <div class="form-group">
+          <label>Periode (opsional)</label>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+            <div><label for="exportDari" style="font-weight:500; font-size:0.85rem;">Dari tanggal</label><input type="date" id="exportDari"></div>
+            <div><label for="exportSampai" style="font-weight:500; font-size:0.85rem;">Sampai tanggal</label><input type="date" id="exportSampai"></div>
+          </div>
+          <div style="margin-top:6px; font-size:0.82rem; color:var(--text-muted);">Kosongkan keduanya untuk semua waktu. Berdasarkan tanggal modul diselesaikan siswa.</div>
+        </div>
+
+        <div id="exportMsg" class="error-msg" style="display:none;"></div>
+        <button class="btn-primary btn-big" id="btnExportNilai" onclick="exportNilai()">Unduh Excel</button>
+      </div>
+
       <div class="card" style="max-width:600px;">
         <h3 style="color:var(--error); margin-bottom:12px;">Zona Berbahaya</h3>
         <p style="color:var(--text-muted); margin-bottom:16px; font-size:0.92rem;">Tombol "Reset Total" akan menghapus SEMUA data di aplikasi ini termasuk semua data siswa, modul, dan jawaban esai. Aksi ini tidak bisa dibatalkan atau dikembalikan!</p>

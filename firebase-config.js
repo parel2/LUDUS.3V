@@ -1,4 +1,7 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  initializeApp,
+  getApps,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore,
   enableIndexedDbPersistence,
@@ -16,29 +19,192 @@ import {
   writeBatch,
   arrayUnion,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
- 
-const firebaseConfig = {
-  apiKey: "AIzaSyD5irtLsfYyqcyh12HZzzTiNhUWuqGleoI",
-  authDomain: "asek-60b15.firebaseapp.com",
-  projectId: "asek-60b15",
-  storageBucket: "asek-60b15.firebasestorage.app",
-  messagingSenderId: "302731234397",
-  appId: "1:302731234397:web:980e72e3448a7ba83151b4",
-};
- 
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
- 
-try {
-  enableIndexedDbPersistence(db).catch((err) => {
-    if (err.code !== "failed-precondition" && err.code !== "unimplemented") {
-      console.warn("Persistence error:", err);
-    }
-  });
-} catch (e) {
-  console.warn("Persistence init error:", e);
+import { MODE_MULTI } from "./app-mode.js";
+import { server1Config, SERVER1_ID } from "./server-1-config.js";
+
+// ============================================================================
+// MODUL KONEKSI FIREBASE — satu-satunya tempat inisialisasi & akses Firestore.
+//
+// File lain tetap mengimpor `db`, `collection`, `query`, dst. dari modul ini
+// (path "./firebase-config.js" sengaja tidak diganti). `db` adalah LIVE BINDING:
+// kalau useServer() dipanggil, semua file yang mengimpor `db` langsung melihat
+// nilai baru.
+//
+// MODE_MULTI = false (bawaan)  -> selalu server 1; localStorage tidak dibaca
+//                                 maupun ditulis; perilaku sama dengan sebelumnya.
+// MODE_MULTI = true            -> saat dimuat, config server aktif dibaca
+//                                 SINKRON dari localStorage (disimpan setelah
+//                                 login). Jika kosong/tidak valid -> server 1.
+//
+// PENTING: useServer() harus dipanggil SEBELUM membuat referensi (doc/collection)
+// atau listener (onSnapshot). Referensi/listener yang sudah dibuat tetap menempel
+// ke database lama (lihat docs/HANDOFF.md).
+// ============================================================================
+
+const ACTIVE_SERVER_KEY = "ludus.activeServer";
+const CONFIG_KEYS = [
+  "apiKey",
+  "authDomain",
+  "projectId",
+  "storageBucket",
+  "messagingSenderId",
+  "appId",
+];
+
+function isValidConfig(c) {
+  return (
+    !!c &&
+    typeof c === "object" &&
+    typeof c.apiKey === "string" && c.apiKey !== "" &&
+    typeof c.projectId === "string" && c.projectId !== "" &&
+    typeof c.appId === "string" && c.appId !== ""
+  );
 }
- 
+
+// Hanya field config Firebase yang dikenal yang diteruskan ke initializeApp.
+function pickConfig(c) {
+  const out = {};
+  CONFIG_KEYS.forEach((k) => {
+    if (typeof c[k] === "string" && c[k] !== "") out[k] = c[k];
+  });
+  return out;
+}
+
+// Server 1 memakai app "[DEFAULT]" persis seperti sebelumnya, supaya cache
+// offline IndexedDB (dan tulisan tertunda) perangkat siswa yang ada tetap
+// terbaca. Server lain memakai app bernama sendiri.
+function getOrCreateApp(config) {
+  const isDefault = config.projectId === server1Config.projectId;
+  const name = isDefault ? "[DEFAULT]" : "server-" + config.projectId;
+  const existing = getApps().find((a) => a.name === name);
+  if (existing) return existing;
+  return isDefault ? initializeApp(config) : initializeApp(config, name);
+}
+
+const persistenceDone = new WeakSet();
+function setupPersistence(database) {
+  if (persistenceDone.has(database)) return;
+  persistenceDone.add(database);
+  try {
+    enableIndexedDbPersistence(database).catch((err) => {
+      if (err.code !== "failed-precondition" && err.code !== "unimplemented") {
+        console.warn("Persistence error:", err);
+      }
+    });
+  } catch (e) {
+    console.warn("Persistence init error:", e);
+  }
+}
+
+let db;
+let activeConfig = null;
+let activeServerId = null;
+
+/**
+ * Menyambung ke server (database data) tertentu dan memperbarui live binding `db`.
+ * @param {object} config  config Firebase server itu
+ * @param {string} [serverId]  kode server 2 digit; bila kosong dan config = server 1 -> "01"
+ * @returns database Firestore yang aktif
+ */
+export function useServer(config, serverId = null) {
+  if (!isValidConfig(config)) {
+    throw new Error("Konfigurasi server tidak valid.");
+  }
+  const clean = pickConfig(config);
+  const app = getOrCreateApp(clean);
+  const next = getFirestore(app);
+  setupPersistence(next);
+  db = next;
+  activeConfig = clean;
+  activeServerId =
+    serverId != null
+      ? String(serverId)
+      : clean.projectId === server1Config.projectId
+        ? SERVER1_ID
+        : null;
+  return db;
+}
+
+export function getActiveServerId() {
+  return activeServerId;
+}
+
+export function getActiveConfig() {
+  return activeConfig ? { ...activeConfig } : null;
+}
+
+// ---- Penyimpanan server aktif (hanya MODE_MULTI) ---------------------------
+// Dipanggil oleh alur login (Tahap 2 dan 4) setelah server ditentukan, supaya
+// halaman lain (siswa, guru, kuis) yang dimuat ulang bisa menyambung SINKRON
+// tanpa menunggu master dan tetap bisa dipakai saat offline.
+
+export function saveActiveServer(serverId, config) {
+  if (!MODE_MULTI) return false;
+  if (!/^\d{2}$/.test(String(serverId)) || !isValidConfig(config)) return false;
+  try {
+    localStorage.setItem(
+      ACTIVE_SERVER_KEY,
+      JSON.stringify({
+        serverId: String(serverId),
+        config: pickConfig(config),
+        savedAt: Date.now(),
+      })
+    );
+    return true;
+  } catch (e) {
+    console.warn("Gagal menyimpan server aktif:", e);
+    return false;
+  }
+}
+
+export function clearActiveServer() {
+  if (!MODE_MULTI) return;
+  try {
+    localStorage.removeItem(ACTIVE_SERVER_KEY);
+  } catch (e) {
+    console.warn("Gagal menghapus server aktif:", e);
+  }
+}
+
+function readStoredServer() {
+  if (!MODE_MULTI) return null;
+  try {
+    const raw = localStorage.getItem(ACTIVE_SERVER_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      /^\d{2}$/.test(String(parsed.serverId)) &&
+      isValidConfig(parsed.config)
+    ) {
+      return parsed;
+    }
+  } catch (e) {
+    console.warn("Server aktif tersimpan tidak valid, diabaikan:", e);
+  }
+  return null;
+}
+
+// ---- Inisialisasi saat modul dimuat (sinkron) ------------------------------
+const stored = readStoredServer();
+if (stored) {
+  useServer(stored.config, stored.serverId);
+} else {
+  useServer(server1Config, SERVER1_ID);
+}
+
+// Alat bantu uji manual, hanya di `npm run dev` dengan MODE_MULTI aktif
+// (tidak ikut build produksi).
+if (import.meta.env.DEV && MODE_MULTI) {
+  window.__ludusConn = {
+    useServer,
+    saveActiveServer,
+    clearActiveServer,
+    getActiveServerId,
+    getActiveConfig,
+  };
+}
+
 export {
   db,
   collection,
@@ -55,4 +221,3 @@ export {
   writeBatch,
   arrayUnion,
 };
- 

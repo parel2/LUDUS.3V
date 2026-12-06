@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Alat LOKAL. Tidak mengirim apa pun ke jaringan: tanpa skrip/gambar/font luar,
+       dan CSP di bawah memblokir semua koneksi keluar. Buka langsung dari berkas
+       (klik dua kali) di browser. Jangan dipindah ke public/ dan jangan diunggah. -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <title>LUDUS — Buat Hash Guru (lokal)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; color: #1f2937; }
+    h1 { font-size: 1.3rem; }
+    label { display: block; margin-top: 14px; font-weight: 600; }
+    input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 1rem; margin-top: 4px; }
+    button { margin-top: 18px; padding: 12px 18px; font-size: 1rem; cursor: pointer; }
+    .note { background: #fff7ed; border: 1px solid #fdba74; padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; margin: 12px 0; }
+    .ok { color: #166534; } .bad { color: #b91c1c; }
+    pre { background: #f3f4f6; padding: 12px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+    .small { font-size: 0.85rem; color: #4b5563; }
+  </style>
+</head>
+<body>
+  <h1>Buat Hash Guru (lokal)</h1>
+  <div class="note">
+    Alat ini berjalan sepenuhnya di browser Anda dan tidak mengirim apa pun ke jaringan.
+    Jangan menyalin password atau kode asli ke tempat lain. Hanya hasil hash yang ditempel ke Firebase Console.
+  </div>
+  <p class="small" id="selftest">Uji internal: menunggu...</p>
+
+  <label for="nama">Nama login guru</label>
+  <input id="nama" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label for="namaDisplay">Nama tampilan (opsional; kosong = sama dengan nama login)</label>
+  <input id="namaDisplay" type="text" autocomplete="off" spellcheck="false">
+  <label for="password">Password guru</label>
+  <input id="password" type="password" autocomplete="new-password">
+  <label for="kode">Kode guru</label>
+  <input id="kode" type="password" autocomplete="new-password">
+  <label for="serverId">Kode server 2 digit (mis. 01)</label>
+  <input id="serverId" type="text" inputmode="numeric" maxlength="2" autocomplete="off">
+
+  <button id="go" type="button">Buat hash</button>
+  <p id="msg" class="bad"></p>
+  <div id="out" style="display:none">
+    <p><strong>ID dokumen</strong> (<code>teachers/{ID}</code>): <code id="docId"></code></p>
+    <pre id="fields"></pre>
+    <p class="small">Salin tiap nilai ke field dokumen di Firebase Console sesuai docs/PANDUAN-MASTER.md.
+      Tipe field: <code>aktif</code> = boolean, <code>iterasi</code> = number, sisanya string.</p>
+  </div>
+
+<script>
+"use strict";
+// ATURAN INI HARUS SAMA PERSIS dengan crypto-hash.js di repo:
+//   PBKDF2-HMAC-SHA256, 32 byte, salt 16 byte acak (hex), iterasi 100000,
+//   rahasia di-trim lalu normalisasi NFC. Nama login: trim + huruf kecil.
+const ITER = 100000;
+const enc = new TextEncoder();
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+const unhex = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
+const canon = (s) => String(s).trim().normalize("NFC");
+
+async function pbkdf2(secret, saltHex, iter) {
+  const key = await crypto.subtle.importKey("raw", enc.encode(canon(secret)), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: unhex(saltHex), iterations: iter }, key, 256);
+  return hex(new Uint8Array(bits));
+}
+function newSalt() { const b = new Uint8Array(16); crypto.getRandomValues(b); return hex(b); }
+
+// Uji mandiri: vektor dari node:crypto pbkdf2Sync("rahasia123", salt 00..0f, 100000, 32, sha256).
+(async () => {
+  const el = document.getElementById("selftest");
+  try {
+    const got = await pbkdf2("rahasia123", "000102030405060708090a0b0c0d0e0f", 100000);
+    const ok = got === "d4ff3190b37c8ce72aa35503e7522dfa7adde1e096d6d760c6644633294decf1";
+    el.textContent = ok ? "Uji internal: OK (hasil sama dengan implementasi acuan)." : "Uji internal: GAGAL — jangan pakai alat ini.";
+    el.className = "small " + (ok ? "ok" : "bad");
+    if (!ok) document.getElementById("go").disabled = true;
+  } catch (e) {
+    el.textContent = "Uji internal: GAGAL (" + e.message + "). Buka lewat berkas lokal atau https.";
+    el.className = "small bad";
+    document.getElementById("go").disabled = true;
+  }
+})();
+
+document.getElementById("go").addEventListener("click", async () => {
+  const msg = document.getElementById("msg");
+  const out = document.getElementById("out");
+  msg.textContent = ""; out.style.display = "none";
+  const nama = document.getElementById("nama").value.trim().toLowerCase();
+  const namaDisplay = document.getElementById("namaDisplay").value.trim() || document.getElementById("nama").value.trim();
+  const password = document.getElementById("password").value;
+  const kode = document.getElementById("kode").value;
+  const serverId = document.getElementById("serverId").value.trim();
+
+  if (!nama || !password || !kode) { msg.textContent = "Isi nama, password, dan kode."; return; }
+  if (nama.includes("/") || nama === "." || nama === ".." || /^__.*__$/.test(nama)) {
+    msg.textContent = "Nama login tidak boleh berisi '/', bukan '.' atau '..', dan tidak boleh berbentuk __x__."; return;
+  }
+  if (!/^\d{2}$/.test(serverId)) { msg.textContent = "Kode server harus tepat 2 digit, mis. 01."; return; }
+  if (password.trim().length < 4) { msg.textContent = "Password minimal 4 karakter."; return; }
+  if (kode.trim().length < 4) { msg.textContent = "Kode minimal 4 karakter."; return; }
+
+  try {
+    const salt = newSalt(), kodeSalt = newSalt();
+    const passwordHash = await pbkdf2(password, salt, ITER);
+    const kodeHash = await pbkdf2(kode, kodeSalt, ITER);
+    document.getElementById("docId").textContent = nama;
+    document.getElementById("fields").textContent =
+      "namaDisplay : " + namaDisplay + "\n" +
+      "passwordHash: " + passwordHash + "\n" +
+      "salt        : " + salt + "\n" +
+      "iterasi     : " + ITER + "\n" +
+      "kodeHash    : " + kodeHash + "\n" +
+      "kodeSalt    : " + kodeSalt + "\n" +
+      "serverId    : " + serverId + "\n" +
+      "aktif       : true";
+    out.style.display = "block";
+    // Hapus rahasia dari kolom setelah selesai.
+    document.getElementById("password").value = "";
+    document.getElementById("kode").value = "";
+  } catch (e) {
+    msg.textContent = "Gagal membuat hash: " + e.message;
+  }
+});
+</script>
+</body>
+</html>

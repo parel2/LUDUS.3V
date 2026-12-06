@@ -1,4 +1,7 @@
 node_modules/
 dist/
-.env.local
-.env.*.local
+# File env: jangan sampai ter-commit (bisa memuat VITE_MODE_MULTI=true).
+# Vite memuat .env, .env.production, dll. otomatis; hanya .env.example yang boleh masuk repo.
+.env
+.env.*
+!.env.example

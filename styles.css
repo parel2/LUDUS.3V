@@ -714,6 +714,18 @@ label {
   filter: drop-shadow(0 1px 2px rgba(0,0,0,0.08));
 }
 
+/* Penilaian Esai (v2.3): pengelompokan per kelas, tanpa piala di kartu pertama */
+.esai-section + .esai-section { margin-top: 12px; }
+.esai-class-heading {
+  font-weight: 800;
+  font-size: 1.1rem;
+  font-family: var(--font-heading);
+  color: var(--primary-dark);
+  margin: 4px 0 10px;
+}
+.esai-group .student-row:nth-child(1) { border-left-color: var(--border); }
+.esai-group .student-row:nth-child(1) .s-name::before { content: none; }
+
 .student-row .s-name { font-weight: 800; font-size: 1.1rem; font-family: var(--font-heading); }
 .student-row .s-meta { font-size: 0.85rem; color: var(--text-muted); font-weight: 600; }
 .student-row .s-modules {

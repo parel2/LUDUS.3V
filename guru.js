@@ -1,4 +1,4 @@
-// LUDUS — Versi 2.2 (pembahasan + peninjauan guru + export nilai ke Excel)
+// LUDUS — Versi 2.3 (pembahasan + peninjauan guru + export nilai ke Excel + filter kelas esai)
 import {
   db,
   collection,
@@ -516,29 +516,66 @@ onSnapshot(collection(db, "esai_jawaban"), (snap) => {
     });
 });
 
-function renderEsai() {
-  const pending = allEsai.filter((e) => e.status === "menunggu_dinilai");
-  const esaiListEl = document.getElementById("esaiList");
+// LUDUS Versi 2.3: filter kelas (boleh pilih lebih dari satu) di Penilaian Esai.
+// Kelas yang dipilih ditampilkan berurutan, tiap kelas diberi judul "Kelas N :".
+const esaiClasses = ["3", "4", "5", "6"];
+const esaiSelectedClasses = new Set();
 
-  if (pending.length === 0) {
-    esaiListEl.innerHTML =
-      '<div class="empty-state"><div class="icon">✅</div>Tidak ada jawaban esai yang menunggu dinilai.</div>';
-    return;
-  }
+function renderEsaiTabs(pending) {
+  const el = document.getElementById("esaiClassTabs");
+  if (!el) return;
+  el.innerHTML = esaiClasses.map((c) => {
+    const count = pending.filter((e) => String(e.kelas) === c).length;
+    return `<button class="class-tab ${esaiSelectedClasses.has(c) ? "active" : ""}" onclick="toggleEsaiClass('${c}')">Kelas ${c} <span class="count">${count}</span></button>`;
+  }).join("");
+}
 
-  esaiListEl.innerHTML = pending.map((e) => `
+window.toggleEsaiClass = function (c) {
+  if (esaiSelectedClasses.has(c)) esaiSelectedClasses.delete(c);
+  else esaiSelectedClasses.add(c);
+  renderEsai();
+};
+
+function esaiCardHtml(e) {
+  return `
     <div class="student-row" style="cursor:pointer;" onclick="openEsaiDetail('${e.id}')">
       <div style="flex:1;">
-        <div class="s-name">${escapeHtml(e.namaSiswa || "")} <span style="font-weight:400; color:var(--text-muted); font-size:0.85rem;">— Kelas ${e.kelas}</span></div>
+        <div class="s-name">${escapeHtml(e.namaSiswa || "")}</div>
         <div class="s-meta">${escapeHtml(e.moduleTitle || "")}</div>
         <div style="margin-top:4px; font-size:0.82rem; color:var(--text-muted);">Dikumpulkan: ${formatDateTime(e.submittedAt)}</div>
         <div style="margin-top:8px; font-size:0.9rem; color:var(--text);">${escapeHtml((e.pertanyaan || "").slice(0, 100))}${(e.pertanyaan || "").length > 100 ? "..." : ""}</div>
         <div style="margin-top:6px; font-size:0.88rem; color:var(--text-muted); font-style:italic;">${escapeHtml((e.jawabanSiswa || "").slice(0, 120))}${(e.jawabanSiswa || "").length > 120 ? "..." : ""}</div>
       </div>
       <span class="status-badge pending">Menunggu</span>
-    </div>
-  `).join("");
+    </div>`;
 }
+
+function renderEsai() {
+  const pending = allEsai.filter((e) => e.status === "menunggu_dinilai");
+  const esaiListEl = document.getElementById("esaiList");
+
+  renderEsaiTabs(pending);
+
+  if (esaiSelectedClasses.size === 0) {
+    esaiListEl.innerHTML =
+      '<div class="empty-state"><div class="icon">👆</div>Pilih kelas di atas untuk melihat jawaban esai yang menunggu dinilai.</div>';
+    return;
+  }
+
+  esaiListEl.innerHTML = esaiClasses
+    .filter((c) => esaiSelectedClasses.has(c))
+    .map((c) => {
+      const items = pending.filter((e) => String(e.kelas) === c);
+      const body = items.length === 0
+        ? '<div class="empty-state" style="padding:24px 20px;"><div class="icon">✅</div>Tidak ada esai yang menunggu dinilai di kelas ini.</div>'
+        : `<div class="student-list esai-group">${items.map(esaiCardHtml).join("")}</div>`;
+      return `<div class="esai-section"><div class="esai-class-heading">Kelas ${c} :</div>${body}</div>`;
+    })
+    .join("");
+}
+
+// Dibutuhkan oleh tombol "Kembali" di layar penilaian (onclick di HTML hanya bisa memanggil fungsi global).
+window.renderEsai = renderEsai;
 
 window.openEsaiDetail = function (esaiId) {
   const e = allEsai.find((x) => x.id === esaiId);

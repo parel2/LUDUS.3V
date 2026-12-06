@@ -24,24 +24,49 @@ function pickPembahasan(raw) {
   return String(v).trim();
 }
 
+// Mengacak urutan opsi pilihan ganda (Fisher-Yates) dan mengembalikan
+// { opsi, jawaban } dengan indeks jawaban benar yang sudah disesuaikan.
+// AI cenderung menaruh jawaban benar di opsi pertama (A), jadi pengacakan
+// dilakukan di kode, bukan hanya mengandalkan prompt.
+function shuffleOptions(opsi, correctIndex) {
+  const correctText = opsi[correctIndex];
+  const arr = [...opsi];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return { opsi: arr, jawaban: arr.indexOf(correctText) };
+}
+
 // Mengubah soal dari format AI (pilihan_ganda/...) maupun format internal
-// (pg/...) menjadi satu format internal. Aman dipanggil berulang (idempoten).
+// (pg/...) menjadi satu format internal. Aman dipanggil berulang (idempoten):
+// pengacakan opsi HANYA terjadi untuk format AI ("pilihan_ganda"), yaitu satu
+// kali saat JSON dari AI pertama kali diterapkan. Soal berformat internal
+// ("pg") tidak pernah diacak ulang, sehingga urutan tetap stabil.
 export function normalizeQuestion(raw, index) {
   if (!raw || typeof raw !== "object") return null;
   const tipe = raw.tipe;
   const pembahasan = pickPembahasan(raw);
 
   if (tipe === "pg" || tipe === "pilihan_ganda") {
-    const pilihan = (raw.opsi || raw.pilihan || []).map((o) => String(o));
+    let pilihan = (raw.opsi || raw.pilihan || []).map((o) => String(o));
     let jawaban;
     if (typeof raw.jawaban === "number") {
       jawaban = raw.jawaban;
     } else if (typeof raw.jawaban_benar === "string") {
+      // -1 = jawaban tidak ditemukan di opsi. Sengaja TIDAK diubah ke 0 (A)
+      // supaya validasi meminta guru memilih jawaban yang benar.
       jawaban = pilihan.indexOf(raw.jawaban_benar);
-      if (jawaban === -1) jawaban = 0;
     } else {
-      jawaban = 0;
+      jawaban = -1;
     }
+
+    if (tipe === "pilihan_ganda" && jawaban >= 0 && jawaban < pilihan.length) {
+      const shuffled = shuffleOptions(pilihan, jawaban);
+      pilihan = shuffled.opsi;
+      jawaban = shuffled.jawaban;
+    }
+
     return {
       tipe: "pg",
       pertanyaan: raw.pertanyaan || "",
@@ -143,7 +168,9 @@ export function gradeQuestion(soal, answer) {
 // ============ EDITOR GURU ============
 export function blankQuestion(tipe) {
   if (tipe === "pg") {
-    return { tipe: "pg", pertanyaan: "", opsi: ["", "", "", "", ""], jawaban: 0, pembahasan: "" };
+    // jawaban: -1 = belum dipilih. Validasi sebelum diterapkan akan meminta
+    // guru memilih jawaban benar (sebelumnya 0 = A dianggap sudah dipilih).
+    return { tipe: "pg", pertanyaan: "", opsi: ["", "", "", "", ""], jawaban: -1, pembahasan: "" };
   }
   if (tipe === "isian") {
     return { tipe: "isian", pertanyaan: "", jawaban: "", pembahasan: "" };

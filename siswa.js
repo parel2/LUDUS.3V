@@ -1,3 +1,4 @@
+import "./student-session-enforce.js"; // Tahap 4 (D): mode multi saja; mode lama tidak melakukan apa pun
 import {
   db,
   collection,

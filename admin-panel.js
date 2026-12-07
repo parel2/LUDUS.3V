@@ -16,9 +16,11 @@ const TABS = [
   { id: "server", label: "Server", needsData: false, load: () => import("./admin-server.js") },
   { id: "guru", label: "Guru", needsData: false, load: () => import("./admin-guru.js") },
   { id: "siswa", label: "Siswa", needsData: true, load: () => import("./admin-siswa.js") },
+  { id: "data", label: "Lihat Data", needsData: true, load: () => import("./admin-data.js") },
 ];
 
 const mounted = {};
+const mounting = {};
 let current = null;
 
 function renderDataBar() {
@@ -65,6 +67,24 @@ function notifyConnection() {
   if (m && m.onConnectionChange) m.onConnectionChange();
 }
 
+// Memasang menu sekali saja. Bila dua perpindahan tab cepat terjadi bersamaan,
+// keduanya menunggu pemasangan yang sama (tidak dipasang ganda). Menu dianggap
+// terpasang hanya setelah mount() selesai tanpa galat.
+async function ensureMounted(tab) {
+  if (mounted[tab.id]) return false;
+  if (!mounting[tab.id]) {
+    mounting[tab.id] = (async () => {
+      const mod = await tab.load();
+      await mod.mount($("#adm-" + tab.id));
+      mounted[tab.id] = mod;
+    })().finally(() => {
+      delete mounting[tab.id];
+    });
+  }
+  await mounting[tab.id];
+  return true;
+}
+
 async function showTab(id) {
   const tab = TABS.find((t) => t.id === id) || TABS[0];
   current = tab.id;
@@ -72,11 +92,8 @@ async function showTab(id) {
   document.querySelectorAll("#admPanes .tab-content").forEach((p) => p.classList.toggle("active", p.id === "adm-" + tab.id));
   $("#admDataBar").style.display = tab.needsData ? "" : "none";
   if (tab.needsData) renderDataBar();
-  if (!mounted[tab.id]) {
-    const mod = await tab.load();
-    mounted[tab.id] = mod;
-    await mod.mount($("#adm-" + tab.id));
-  } else if (mounted[tab.id].onShow) {
+  const justMounted = await ensureMounted(tab);
+  if (!justMounted && mounted[tab.id] && mounted[tab.id].onShow) {
     await mounted[tab.id].onShow();
   }
 }

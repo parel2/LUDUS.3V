@@ -210,15 +210,21 @@ async function loginGuruLegacy(nama, password, kode) {
 // Tidak ada kode guru bawaan dan tidak ada auto-register di jalur ini.
 //
 // Urutan (docs/SPEC.md bagian 3 dan 6):
-//   1. get master teachers/{nama ternormalisasi}; cocokkan hash password DAN
-//      kode (PBKDF2), pastikan aktif === true, ambil serverId.
-//   2. get master servers/{serverId}; sambung lewat useServer, simpan lewat
-//      saveActiveServer, buat session, seedModules(), buka guru.html.
-//   3. Jika dokumen guru tidak ada / tidak cocok / tidak aktif: coba sign-in
-//      admin (Firebase Auth). Berhasil -> penanda sesi admin + admin.html.
+//   1. get master teachers/{nama ternormalisasi}.
+//   2. Dokumen guru ADA (teacher !== null): hanya login guru yang dicoba.
+//      Cocokkan hash password DAN kode (PBKDF2), pastikan aktif === true, ambil
+//      serverId; get master servers/{serverId}; sambung lewat useServer, simpan
+//      lewat saveActiveServer, buat session, seedModules(), buka guru.html.
+//      Bila password/kode salah atau guru tidak aktif: pesan umum, SELESAI.
+//      Firebase Auth TIDAK disentuh (Tahap 3A 0.1, HANDOFF Risiko #20).
+//   3. Dokumen guru TIDAK ADA (teacher === null): coba sign-in admin (Firebase
+//      Auth). Berhasil -> penanda sesi admin + admin.html.
 //   4. Gagal semua -> pesan umum yang tidak membocorkan mana yang salah.
 //   5. Master tidak terjangkau -> hanya boleh masuk bila ada cache guru yang
 //      sama DAN server aktif tersimpan, dan password+kode cocok dengan cache.
+//
+// Konsekuensi langkah 2: nama login guru yang sama dengan nama login admin
+// mengunci login admin. Pemulihan: hapus dokumen guru itu lewat Firebase Console.
 // ============================================================================
 const GENERIC_FAIL = "Nama, password, atau kode salah.";
 const NET_FAIL = "Gagal masuk. Periksa koneksi internet lalu coba lagi.";
@@ -361,19 +367,25 @@ async function loginGuruMulti(nama, password, kode) {
       return false;
     }
 
-    // 1-2. Guru terdaftar di master
-    if (teacher && (await teacherMatches(teacher, password, kode))) {
-      const serverId = String(teacher.serverId);
-      const srv = await master.getServer(serverId);
-      if (srv && srv.aktif === true && srv.config) {
-        startTeacherSession(normNama, teacher, serverId, srv.config);
+    // 1-2. Dokumen guru ADA di master: hanya login guru yang dicoba.
+    if (teacher !== null) {
+      if (await teacherMatches(teacher, password, kode)) {
+        const serverId = String(teacher.serverId);
+        const srv = await master.getServer(serverId);
+        if (srv && srv.aktif === true && srv.config) {
+          startTeacherSession(normNama, teacher, serverId, srv.config);
+          return false;
+        }
+        showError("Server untuk akun ini belum aktif. Hubungi admin.");
         return false;
       }
-      showError("Server untuk akun ini belum aktif. Hubungi admin.");
+      // Dokumen guru ada tetapi password/kode salah atau guru tidak aktif:
+      // pesan umum, Firebase Auth TIDAK disentuh (SPEC bagian 3, Risiko #20).
+      showError(GENERIC_FAIL);
       return false;
     }
 
-    // 3. Bukan guru yang cocok: coba sign-in admin
+    // 3. Dokumen guru TIDAK ADA: coba sign-in admin
     try {
       await master.signInAdmin(nama, password, kode);
     } catch (err) {

@@ -15,6 +15,7 @@ import {
 const TABS = [
   { id: "server", label: "Server", needsData: false, load: () => import("./admin-server.js") },
   { id: "guru", label: "Guru", needsData: false, load: () => import("./admin-guru.js") },
+  { id: "siswa", label: "Siswa", needsData: true, load: () => import("./admin-siswa.js") },
 ];
 
 const mounted = {};

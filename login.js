@@ -14,8 +14,9 @@ import { hashPassword, normalizeName, generateUid } from "./auth-helpers.js";
 import { seedModules } from "./seed-modules.js";
 import { waitForWriteSync } from "./sync-helpers.js";
 import { MODE_MULTI, LEGACY_TEACHER_CODE_ENABLED } from "./app-mode.js";
-import { server1Config, SERVER1_ID } from "./server-1-config.js";
 import { verifySecret } from "./crypto-hash.js";
+import { loginSiswaMulti } from "./student-login.js";
+import { STUDENT_MESSAGES, classifyFirebaseError } from "./student-login-plan.js";
 
 // Mode lama: seed saat halaman dimuat (seperti sebelumnya).
 // Mode multi: TIDAK saat halaman login dimuat. seedModules() dipanggil hanya
@@ -64,18 +65,36 @@ window.loginSiswa = async function (event) {
   }
 
   const normNama = normalizeName(nama);
+
+  // MODE MULTI (Tahap 4, SPEC bagian 5): server ditentukan oleh 2 karakter
+  // terakhir password, bukan oleh server tersimpan di perangkat. Logika ada di
+  // student-login.js. Mode lama TIDAK melewati cabang ini.
+  if (MODE_MULTI) {
+    try {
+      const res = await loginSiswaMulti({ normNama, kelas, password });
+      if (res.ok) {
+        sessionStorage.setItem("user", JSON.stringify(res.session));
+        window.location.href = "siswa.html";
+        return false;
+      }
+      showError(res.message);
+    } catch (err) {
+      console.error("Login siswa (multi) error:", err);
+      const kind = classifyFirebaseError(err, navigator.onLine);
+      showError(
+        kind === "network"
+          ? STUDENT_MESSAGES.NETWORK
+          : kind === "denied"
+            ? STUDENT_MESSAGES.DENIED
+            : STUDENT_MESSAGES.UNEXPECTED
+      );
+    }
+    return false;
+  }
+
   const pwHash = hashPassword(password);
 
   try {
-    if (MODE_MULTI) {
-      // Sementara sampai Tahap 4 (login siswa multi-server): siswa SELALU di
-      // server 1, bukan di server tersimpan milik guru/admin sebelumnya di
-      // perangkat yang sama. Tahap 4 menggantikan ini dengan pemilihan server
-      // lewat kode 2 digit di password.
-      useServer(server1Config, SERVER1_ID);
-      saveActiveServer(SERVER1_ID, server1Config);
-    }
-
     const q = query(
       collection(db, "users"),
       where("nama", "==", normNama),

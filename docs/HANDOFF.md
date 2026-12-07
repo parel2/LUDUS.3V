@@ -10,8 +10,8 @@ Dokumen serah-terima antar tahap. Pembaca berikutnya tidak punya ingatan sebelum
 | 2 | Master + login guru | **Selesai dan sudah di `main`** (PR #5). Enam temuan review diperbaiki di Tahap 3A. |
 | 3A | Perbaikan enam temuan review Tahap 2 | **Selesai.** 0.1 di PR #7 (ter-merge); 0.2, 0.3, 0.5, 0.6 dan Risiko #25 dikerjakan di branch `tahap-3b-admin` atas persetujuan pemilik (ter-merge lewat PR #8); 0.4 (analisis) dan 0.6 (`docs/PANDUAN-MASTER.md`) ditutup di PR draft berikutnya. Rincian di bagian 7. |
 | 3B | Panel admin (`admin.html`): menu Server, Guru, Siswa, Lihat Data | **Selesai ditulis, menunggu review dan uji di browser.** Menu Server dan Guru serta kerangka panel ada di `main` (PR #8). Menu Siswa, menu Lihat Data, dan dokumen ada di PR draft dari branch `tahap-3b-admin` (bagian 1 "Progres 3B"). Belum ada satu pun alur panel yang diuji di browser (bagian 10). Tahap 3B (PR #9) dinyatakan ter-merge di `main` saat Tahap 4 dimulai. |
-| 4 | Login siswa + akhiran + pendaftaran | **Selesai ditulis, menunggu review dan uji di browser.** Branch `tahap-4-siswa`, PR draft #10 (bagian 1 "Progres 4", keputusan di bagian 7, daftar uji di bagian 10). |
-| 5 | Isolasi guru + pengamanan (`docs/KEAMANAN.md`) | Belum (daftar kerja di bagian 9) |
+| 4 | Login siswa + akhiran + pendaftaran | **Selesai ditulis dan sudah di `main` (PR #10); uji di browser belum.** Branch `tahap-4-siswa`, PR draft #10 (bagian 1 "Progres 4", keputusan di bagian 7, daftar uji di bagian 10). |
+| 5 | Isolasi guru + pengamanan (`docs/KEAMANAN.md`) | **Sebagian (5A, PR #11):** penjaga `serverId` guru (Risiko #18) dan Reset Total tanpa `localStorage.clear()` (Risiko #6) selesai ditulis; uji unit dan build lulus, belum diuji di browser. Sisanya di bagian 9. |
 | 6 | QA dan rilis (aktifkan `VITE_MODE_MULTI`) | Belum |
 
 Tahap 1 sampai 4 **dirancang tidak mengubah perilaku aplikasi** saat `MODE_MULTI` false (bawaan dan satu-satunya nilai di produksi). Klaim ini berdasarkan pembacaan kode dan uji unit Node, **bukan** uji di browser.
@@ -251,8 +251,8 @@ Mode multi-database (hanya untuk uji):
 Tahap 4 selesai ditulis (bagian 7). Yang tersisa:
 
 - **Isolasi guru** (SPEC bagian 4): guru hanya mengakses server miliknya; tinjau ulang semua akses `db` di `guru.js`. Ingat Risiko #31: jangan menyaring berdasarkan `createdBy`/`dinilaiOleh`/`appliedBy` tanpa menerima semua bentuk (uid acak, `t_<nama>`, `"admin"`).
-- **Reset Total tanpa `localStorage.clear()`** (Risiko #6): hapus hanya kunci yang perlu; jangan menghapus `ludus.activeServer`/`ludus.teacherCache` milik pengguna lain. Reset Total hanya server sendiri dan tidak pernah menyentuh master. Kode Reset Total di klien (Risiko #1) perlu dirancang ulang.
-- **Penjaga `serverId` di `guru.html`** (Risiko #18, #33): samakan dengan penjaga halaman siswa (`student-session-guard.js`/`student-session-enforce.js` bisa dijadikan acuan; session guru memuat `serverId`).
+- **[5A, selesai ditulis]** **Reset Total tanpa `localStorage.clear()`** (Risiko #6; `reset-storage.js`). Kode Reset Total di klien (Risiko #1) masih perlu dirancang ulang. Sisa catatan lama:: hapus hanya kunci yang perlu; jangan menghapus `ludus.activeServer`/`ludus.teacherCache` milik pengguna lain. Reset Total hanya server sendiri dan tidak pernah menyentuh master. Kode Reset Total di klien (Risiko #1) perlu dirancang ulang.
+- **[5A, selesai ditulis]** **Penjaga `serverId` di `guru.html`** (Risiko #18, #33; `teacher-session-guard.js`, `teacher-session-enforce.js`, diimpor pertama di `guru.js`). Catatan lama:: samakan dengan penjaga halaman siswa (`student-session-guard.js`/`student-session-enforce.js` bisa dijadikan acuan; session guru memuat `serverId`).
 - **Matikan `LEGACY_TEACHER_CODE_ENABLED`** (Risiko #1, #2) **atas konfirmasi pemilik**; flag ada di `app-mode.js`.
 - **Rules data** dan `docs/KEAMANAN.md` (Risiko #3, #26): Rules yang menegakkan peran, setelah login memakai Firebase Authentication.
 - **Firebase Authentication** untuk guru dan siswa di server data (dibutuhkan agar Rules dapat menegakkan peran).

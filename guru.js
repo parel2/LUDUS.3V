@@ -1,3 +1,4 @@
+import "./teacher-session-enforce.js"; // Tahap 5 (5A): mode multi saja; mode lama tidak melakukan apa pun
 // LUDUS — Versi 2.3 (pembahasan + peninjauan guru + export nilai ke Excel + filter kelas esai)
 import {
   db,
@@ -29,6 +30,7 @@ import { hashPassword, normalizeName, generateUid } from "./auth-helpers.js";
 import { waitForWriteSync, waitForDeleteSync, isOnline } from "./sync-helpers.js";
 import { exportNilaiExcel } from "./export-nilai.js";
 import { MODE_MULTI } from "./app-mode.js";
+import { clearResetStorage } from "./reset-storage.js";
 
 const user = JSON.parse(sessionStorage.getItem("user") || "null");
 if (!user || user.role !== "guru") {
@@ -1860,8 +1862,8 @@ window.executeReset = async function () {
       }
     }
 
-    sessionStorage.clear();
-    localStorage.clear();
+    // Tahap 5 (5A, Risiko #6): hanya kunci data aplikasi; ludus.* tidak disentuh.
+    clearResetStorage(localStorage, sessionStorage);
 
     alert("Semua data berhasil dihapus dan sudah terverifikasi kosong di server.");
     window.location.href = "index.html";

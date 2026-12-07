@@ -1,4 +1,5 @@
 // LUDUS — Versi 2.1 (pembahasan + peninjauan guru)
+import "./student-session-enforce.js"; // Tahap 4 (D): mode multi saja; mode lama tidak melakukan apa pun
 import {
   db,
   setDoc,

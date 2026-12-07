@@ -28,6 +28,7 @@ import {
 import { hashPassword, normalizeName, generateUid } from "./auth-helpers.js";
 import { waitForWriteSync, waitForDeleteSync, isOnline } from "./sync-helpers.js";
 import { exportNilaiExcel } from "./export-nilai.js";
+import { MODE_MULTI } from "./app-mode.js";
 
 const user = JSON.parse(sessionStorage.getItem("user") || "null");
 if (!user || user.role !== "guru") {
@@ -122,6 +123,17 @@ function showAddStudentPending(msg) {
 }
 
 window.submitNewStudent = async function () {
+  // Tahap 4 (hanya mode multi): password dasar + kode server guru, aturan
+  // duplikat SPEC bagian 5, password lengkap + tombol Salin. Logikanya ada di
+  // guru-student-ui.js dan student-register.js. Mode lama TIDAK masuk cabang
+  // ini dan memakai alur di bawah persis seperti sebelumnya.
+  if (MODE_MULTI) {
+    const ui = await import("./guru-student-ui.js");
+    const res = await ui.submitNewStudentMulti(user);
+    if (res && res.ok) activeClass = res.kelas;
+    return;
+  }
+
   const namaInput = document.getElementById("newSiswaNama");
   const kelasInput = document.getElementById("newSiswaKelas");
   const passwordInput = document.getElementById("newSiswaPassword");

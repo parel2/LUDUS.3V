@@ -1,13 +1,14 @@
-// LUDUS — Menu Siswa panel admin (Tahap 3B).
+// LUDUS — Menu Siswa panel admin (Tahap 3B; aturan pendaftaran disamakan di Tahap 4).
 //
 // Mendaftarkan siswa ke server data yang sedang disambungkan, dan mencari siswa.
 //
 // BENTUK DOKUMEN = guru.js::submitNewStudent (apa adanya):
 //   { uid, nama (ternormalisasi), namaDisplay, passwordHash, kelas, role: "siswa",
 //     createdAt, createdBy }, disimpan di users/{uid} (id dokumen = uid).
-// passwordHash memakai hashPassword LAMA (auth-helpers.js) karena login siswa
-// saat ini masih mencocokkan hash lama. Password yang di-hash = password dasar +
-// kode server 2 digit (student-suffix.js). createdBy = "admin" (bukan uid guru).
+// Aturan pendaftaran (password lengkap = dasar + kode server, hash lama, tolak
+// duplikat nama + kelas + password identik, bentuk dokumen) ada di
+// student-register.js dan dipakai bersama guru-student-ui.js (Tahap 4).
+// createdBy = "admin" (bukan uid guru).
 import {
   collection,
   doc,
@@ -19,8 +20,12 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { esc, $, setMsg, toast, errorText, attachCopyButton } from "./admin-ui.js";
 import { getConnection } from "./admin-shared.js";
-import { hashPassword, normalizeName, generateUid } from "./auth-helpers.js";
-import { appendServerCode, validateBasePassword } from "./student-suffix.js";
+import { normalizeName, generateUid } from "./auth-helpers.js";
+import {
+  prepareStudentRegistration,
+  hasIdenticalStudent,
+  buildStudentProfile,
+} from "./student-register.js";
 import { waitForWriteSync } from "./sync-helpers.js";
 
 const ADMIN_MARK = "admin";
@@ -74,11 +79,10 @@ async function doRegister() {
   const kelas = $("#sisKelas", root).value;
   const base = $("#sisPw", root).value;
   if (!nama) return setMsg(msg, "Isi nama siswa.", "error");
-  const pwErr = validateBasePassword(base);
-  if (pwErr) return setMsg(msg, pwErr, "error");
+  const prep = prepareStudentRegistration(base, c.code);
+  if (prep.error) return setMsg(msg, prep.error, "error");
 
-  const full = appendServerCode(base, c.code);
-  const pwHash = hashPassword(full);
+  const full = prep.fullPassword;
   const normNama = normalizeName(nama);
   const fc = c.fc;
 
@@ -92,25 +96,22 @@ async function doRegister() {
         where("role", "==", "siswa")
       )
     );
-    let identical = false;
-    dup.forEach((d) => {
-      if (d.data().passwordHash === pwHash) identical = true;
-    });
-    if (identical) {
+    const existing = [];
+    dup.forEach((d) => existing.push(d.data()));
+    if (hasIdenticalStudent(existing, prep.passwordHash)) {
       return setMsg(msg, "Siswa dengan nama, kelas, dan password yang sama persis sudah terdaftar di server " + c.code + ". Pakai password dasar lain.", "error");
     }
 
     const uid = generateUid();
-    const profile = {
+    const profile = buildStudentProfile({
       uid,
-      nama: normNama,
+      normNama,
       namaDisplay: nama,
-      passwordHash: pwHash,
+      passwordHash: prep.passwordHash,
       kelas,
-      role: "siswa",
-      createdAt: Date.now(),
       createdBy: ADMIN_MARK,
-    };
+      now: Date.now(),
+    });
     const ref = doc(fc.db, "users", uid);
     await setDoc(ref, profile);
     await waitForWriteSync(ref);

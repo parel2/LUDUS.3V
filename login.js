@@ -221,25 +221,51 @@ async function loginGuruLegacy(nama, password, kode) {
 //      Auth). Berhasil -> penanda sesi admin + admin.html.
 //   4. Gagal semua -> pesan umum yang tidak membocorkan mana yang salah.
 //   5. Master tidak terjangkau -> hanya boleh masuk bila ada cache guru yang
-//      sama DAN server aktif tersimpan, dan password+kode cocok dengan cache.
+//      sama DAN server aktif tersimpan, cache belum lewat 7 hari, dan
+//      password+kode cocok dengan cache (Tahap 3A 0.3, Risiko #21).
+//
+// Pesan error (Tahap 3A 0.2): "periksa koneksi internet" HANYA untuk gangguan
+// jaringan sungguhan. Kesalahan lain (konfigurasi server, penyimpanan browser,
+// galat program) memakai pesan sendiri supaya pengguna tidak salah arah.
 //
 // Konsekuensi langkah 2: nama login guru yang sama dengan nama login admin
 // mengunci login admin. Pemulihan: hapus dokumen guru itu lewat Firebase Console.
 // ============================================================================
 const GENERIC_FAIL = "Nama, password, atau kode salah.";
 const NET_FAIL = "Gagal masuk. Periksa koneksi internet lalu coba lagi.";
+const UNEXPECTED_FAIL =
+  "Terjadi kesalahan pada aplikasi, bukan karena koneksi. Muat ulang halaman lalu coba lagi; bila tetap gagal, hubungi admin.";
+const SERVER_CONFIG_FAIL =
+  "Server untuk akun ini belum bisa dipakai karena pengaturannya bermasalah. Hubungi admin.";
+const STORAGE_FAIL =
+  "Gagal menyimpan pengaturan di perangkat ini (penyimpanan browser penuh atau dimatikan, mis. mode privat). Periksa pengaturan browser lalu coba lagi.";
+const MASTER_DENIED_FAIL =
+  "Akses ke data akun ditolak oleh server. Hubungi admin.";
 const TEACHER_CACHE_KEY = "ludus.teacherCache";
 const ADMIN_SESSION_KEY = "ludus.adminSession";
+const ADMIN_DATA_SERVER_KEY = "ludus.adminDataServer";
+// Cache login offline guru hanya berlaku 7 hari sejak terakhir berhasil login
+// online (Risiko #21): guru yang dinonaktifkan tidak bisa masuk offline selamanya.
+const TEACHER_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Hanya gangguan jaringan sungguhan. TypeError TIDAK lagi dianggap jaringan
+// (itu bisa galat program); kegagalan memuat modul CDN ditangani terpisah.
 function isNetworkError(err) {
   const code = err && err.code;
   return (
     code === "unavailable" ||
     code === "deadline-exceeded" ||
     code === "auth/network-request-failed" ||
-    (err && err.name === "TypeError") || // import() modul CDN gagal dimuat
     !navigator.onLine
   );
+}
+
+// Kesalahan yang pesannya sudah siap ditampilkan ke pengguna.
+function userError(message, cause) {
+  const e = new Error(message);
+  e.userMessage = message;
+  e.cause = cause;
+  return e;
 }
 
 // Password dan kode DUA-DUANYA selalu dihitung (tanpa short-circuit) supaya
@@ -292,15 +318,51 @@ function readTeacherCache() {
   }
 }
 
+function clearTeacherCache() {
+  try {
+    localStorage.removeItem(TEACHER_CACHE_KEY);
+  } catch (e) {
+    console.warn("Gagal menghapus cache login offline:", e);
+  }
+}
+
+// Cache valid hanya bila savedAt berupa waktu masuk akal dan belum lewat 7 hari.
+function isCacheFresh(cache) {
+  const at = cache && Number(cache.savedAt);
+  if (!Number.isFinite(at)) return false;
+  const age = Date.now() - at;
+  return age >= -60 * 1000 && age <= TEACHER_CACHE_MAX_AGE_MS;
+}
+
+// Master terjangkau dan menunjukkan guru yang di-cache sudah tidak ada, tidak
+// aktif, atau pindah server: cache itu tidak boleh dipakai lagi.
+function reconcileCacheWithMaster(normNama, teacher) {
+  const cache = readTeacherCache();
+  if (!cache || cache.id !== normNama) return;
+  if (
+    teacher === null ||
+    teacher.aktif !== true ||
+    String(teacher.serverId) !== String(cache.serverId)
+  ) {
+    clearTeacherCache();
+  }
+}
+
 // Menyambung ke server guru, menyimpannya, membuat session guru, lalu ke guru.html.
 // Session TIDAK memuat passwordHash/kode. guru.js hanya membutuhkan role, uid,
 // dan namaDisplay||nama dari session; ia tidak membaca dokumen guru di koleksi
 // users, jadi tidak ada dokumen yang perlu dibuat di server data.
+// Kegagalan dilempar sebagai userError() dengan pesan yang tepat sasaran.
 function startTeacherSession(normNama, teacher, serverId, config) {
-  useServer(config, serverId); // melempar bila config tidak valid / master
+  try {
+    useServer(config, serverId); // melempar bila config tidak valid / master
+  } catch (e) {
+    console.error("Config server guru ditolak:", e);
+    throw userError(SERVER_CONFIG_FAIL, e);
+  }
   if (!saveActiveServer(serverId, config)) {
     // Tanpa ini guru.html akan jatuh ke server 1 secara diam-diam.
-    throw new Error("Gagal menyimpan server aktif di perangkat ini.");
+    throw userError(STORAGE_FAIL);
   }
   cacheTeacher(normNama, teacher);
 
@@ -338,10 +400,37 @@ async function offlineTeacherLogin(normNama, password, kode) {
   const stored = getStoredServer();
   if (!cache || !stored) return false;
   if (cache.id !== normNama || String(cache.serverId) !== stored.serverId) return false;
+  if (!isCacheFresh(cache)) {
+    // Lewat 7 hari: tidak dipakai lagi; wajib login online.
+    clearTeacherCache();
+    return false;
+  }
   if (!(await teacherMatches(cache, password, kode))) return false;
   startTeacherSession(normNama, cache, stored.serverId, stored.config);
   return true;
 }
+
+function showMultiLoginError(err) {
+  if (err && err.userMessage) {
+    showError(err.userMessage);
+  } else if (isNetworkError(err)) {
+    showError(NET_FAIL);
+  } else if (err && err.code === "permission-denied") {
+    showError(MASTER_DENIED_FAIL);
+  } else {
+    showError(UNEXPECTED_FAIL);
+  }
+}
+
+// Kode galat Auth yang berarti "kredensial salah" -> pesan umum (tidak
+// membocorkan mana yang salah). Kode lain = masalah lain, jangan dibilang salah isian.
+const AUTH_CREDENTIAL_CODES = new Set([
+  "auth/invalid-credential",
+  "auth/wrong-password",
+  "auth/user-not-found",
+  "auth/invalid-login-credentials",
+  "auth/missing-password",
+]);
 
 async function loginGuruMulti(nama, password, kode) {
   const normNama = normalizeName(nama);
@@ -350,15 +439,24 @@ async function loginGuruMulti(nama, password, kode) {
     let teacher = null;
     let masterReachable = true;
 
+    // Memuat modul master dari CDN: gagal = anggap jaringan.
     try {
       master = await import("./master-connection.js");
-      if (master.isValidDocId(normNama)) {
-        teacher = await master.getTeacher(normNama);
-      }
     } catch (err) {
-      if (!isNetworkError(err)) throw err;
       masterReachable = false;
-      console.warn("Master tidak terjangkau:", err);
+      console.warn("Modul master gagal dimuat:", err);
+    }
+
+    if (masterReachable) {
+      try {
+        if (master.isValidDocId(normNama)) {
+          teacher = await master.getTeacher(normNama);
+        }
+      } catch (err) {
+        if (!isNetworkError(err)) throw err;
+        masterReachable = false;
+        console.warn("Master tidak terjangkau:", err);
+      }
     }
 
     if (!masterReachable) {
@@ -366,6 +464,9 @@ async function loginGuruMulti(nama, password, kode) {
       showError(NET_FAIL);
       return false;
     }
+
+    // Master terjangkau: cache offline yang sudah tidak sah dibuang.
+    reconcileCacheWithMaster(normNama, teacher);
 
     // 1-2. Dokumen guru ADA di master: hanya login guru yang dicoba.
     if (teacher !== null) {
@@ -393,8 +494,11 @@ async function loginGuruMulti(nama, password, kode) {
         showError(NET_FAIL);
       } else if (err && err.code === "auth/too-many-requests") {
         showError("Terlalu banyak percobaan. Coba lagi beberapa saat lagi.");
-      } else {
+      } else if (err && AUTH_CREDENTIAL_CODES.has(err.code)) {
         showError(GENERIC_FAIL); // 4. tidak membocorkan mana yang salah
+      } else {
+        console.error("Sign-in admin gagal (bukan salah isian):", err);
+        showError(UNEXPECTED_FAIL);
       }
       return false;
     }
@@ -402,7 +506,42 @@ async function loginGuruMulti(nama, password, kode) {
     return false;
   } catch (err) {
     console.error("Login guru (multi) error:", err);
-    showError(NET_FAIL);
+    showMultiLoginError(err);
     return false;
   }
 }
+
+// ============================================================================
+// Sesi admin yang tertinggal (Risiko #25). Bila halaman login dibuka sementara
+// penanda sesi admin masih ada (admin menekan Kembali dari admin.html tanpa
+// Keluar), sesi Firebase Auth admin dibersihkan di sini. Hanya mode multi dan
+// hanya bila penanda ada, jadi pengunjung biasa tidak memuat master sama sekali.
+// Reload admin.html TIDAK lewat sini, jadi admin tidak terlempar saat reload.
+// ============================================================================
+async function cleanupStaleAdminSession() {
+  if (!MODE_MULTI) return;
+  let marked = false;
+  try {
+    marked = !!sessionStorage.getItem(ADMIN_SESSION_KEY);
+  } catch (e) {
+    return;
+  }
+  if (!marked) return;
+  try {
+    const master = await import("./master-connection.js");
+    await master.signOutAdmin();
+  } catch (e) {
+    console.warn("Gagal membersihkan sesi admin yang tertinggal:", e);
+  }
+  try {
+    sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    sessionStorage.removeItem(ADMIN_DATA_SERVER_KEY);
+  } catch (e) {
+    /* abaikan */
+  }
+}
+
+cleanupStaleAdminSession();
+window.addEventListener("pageshow", (ev) => {
+  if (ev.persisted) cleanupStaleAdminSession();
+});

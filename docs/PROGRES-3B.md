@@ -13,7 +13,7 @@ Sisa Tahap 3A ikut dikerjakan di branch ini atas persetujuan pemilik (PR #7 hany
 - 3B modul murni `admin-logic.js`, `student-suffix.js` dan ujinya: selesai
 - 3B kerangka panel (`admin.html`, `admin.js`, `admin-panel.js`, `admin-shared.js`, `admin-ui.js`, `admin.css`): selesai ditulis
 - 3B menu Server (`admin-server.js`): selesai ditulis; belum diuji di browser
-- 3B menu Guru: belum
+- 3B menu Guru (`admin-guru.js`): selesai ditulis; belum diuji di browser
 - 3B menu Siswa: belum
 - 3B menu Lihat Data: belum
 - 3B penutup (HANDOFF, SPEC, PANDUAN-MASTER, PR siap): belum

@@ -11,9 +11,10 @@ import {
   clearPendingServer,
 } from "./admin-shared.js";
 
-// Menu yang butuh koneksi ke satu server data (bilah server tampil).
+// needsData: menu butuh koneksi ke satu server data (bilah server tampil).
 const TABS = [
   { id: "server", label: "Server", needsData: false, load: () => import("./admin-server.js") },
+  { id: "guru", label: "Guru", needsData: false, load: () => import("./admin-guru.js") },
 ];
 
 const mounted = {};

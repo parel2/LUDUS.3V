@@ -4,20 +4,28 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#6c5ce7">
+  <meta name="robots" content="noindex, nofollow">
   <link rel="icon" type="image/svg+xml" href="icon.svg">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
   <title>LUDUS — Admin</title>
 </head>
 <body>
-  <div class="login-wrap">
-    <div class="login-card">
-      <h1> LUDUS </h1>
-      <p class="subtitle">Panel Admin</p>
+  <header class="app-header">
+    <span class="title">Panel Admin</span>
+    <div class="user-info">
+      <span class="badge">Admin</span>
+      <button type="button" class="btn-logout" id="btnLogout">Keluar</button>
+    </div>
+  </header>
 
-      <p id="adminStatus">Memeriksa sesi...</p>
-      <p>Halaman ini masih placeholder. Isi panel admin dikerjakan di Tahap 3.</p>
+  <div class="page-wrap">
+    <p id="adminStatus" class="adm-sub">Memeriksa sesi...</p>
 
-      <button type="button" class="btn-primary btn-big" onclick="adminLogout()">Keluar</button>
+    <div id="adminApp" style="display:none;">
+      <div class="nav-tabs" id="admTabs"></div>
+      <div id="admDataBar" class="adm-databar" style="display:none;"></div>
+      <div id="admPanes"></div>
     </div>
   </div>
 

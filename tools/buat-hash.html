@@ -28,6 +28,7 @@
   <div class="note">
     Alat ini berjalan sepenuhnya di browser Anda dan tidak mengirim apa pun ke jaringan.
     Jangan menyalin password atau kode asli ke tempat lain. Hanya hasil hash yang ditempel ke Firebase Console.
+    Password dan kode guru minimal 12 karakter.
   </div>
   <p class="small" id="selftest">Uji internal: menunggu...</p>
 
@@ -35,9 +36,9 @@
   <input id="nama" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
   <label for="namaDisplay">Nama tampilan (opsional; kosong = sama dengan nama login)</label>
   <input id="namaDisplay" type="text" autocomplete="off" spellcheck="false">
-  <label for="password">Password guru</label>
+  <label for="password">Password guru (minimal 12 karakter)</label>
   <input id="password" type="password" autocomplete="new-password">
-  <label for="kode">Kode guru</label>
+  <label for="kode">Kode guru (minimal 12 karakter)</label>
   <input id="kode" type="password" autocomplete="new-password">
   <label for="serverId">Kode server 2 digit (mis. 01)</label>
   <input id="serverId" type="text" inputmode="numeric" maxlength="2" autocomplete="off">
@@ -56,7 +57,9 @@
 // ATURAN INI HARUS SAMA PERSIS dengan crypto-hash.js di repo:
 //   PBKDF2-HMAC-SHA256, 32 byte, salt 16 byte acak (hex), iterasi 100000,
 //   rahasia di-trim lalu normalisasi NFC. Nama login: trim + huruf kecil.
+//   Panjang minimal password/kode = 12 (admin-logic.js::MIN_SECRET_LENGTH).
 const ITER = 100000;
+const MIN_SECRET = 12;
 const enc = new TextEncoder();
 const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 const unhex = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
@@ -101,8 +104,8 @@ document.getElementById("go").addEventListener("click", async () => {
     msg.textContent = "Nama login tidak boleh berisi '/', bukan '.' atau '..', dan tidak boleh berbentuk __x__."; return;
   }
   if (!/^\d{2}$/.test(serverId)) { msg.textContent = "Kode server harus tepat 2 digit, mis. 01."; return; }
-  if (password.trim().length < 4) { msg.textContent = "Password minimal 4 karakter."; return; }
-  if (kode.trim().length < 4) { msg.textContent = "Kode minimal 4 karakter."; return; }
+  if (canon(password).length < MIN_SECRET) { msg.textContent = "Password minimal " + MIN_SECRET + " karakter."; return; }
+  if (canon(kode).length < MIN_SECRET) { msg.textContent = "Kode minimal " + MIN_SECRET + " karakter."; return; }
 
   try {
     const salt = newSalt(), kodeSalt = newSalt();

@@ -9,6 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth,
+  initializeAuth,
   setPersistence,
   browserSessionPersistence,
   signInWithEmailAndPassword,
@@ -31,7 +32,11 @@ import { ADMIN_EMAIL } from "./admin-account.js";
 //   teachers berisi hash, jadi tidak disimpan di cache Firestore. Jalur offline
 //   guru memakai cache terverifikasi di login.js.
 // - Rules master: get terbuka untuk servers dan teachers; list dan tulis hanya
-//   admin (Auth). Karena itu semua pembacaan di sini memakai getDoc (tanpa list).
+//   admin (Auth). Login guru hanya memakai getDoc; panel admin (Tahap 3B) satu-
+//   satunya yang memakai list dan tulis, lewat getMasterDb() ini.
+// - Auth master memakai persistensi SESI TAB (Tahap 3B): sesi admin hilang saat
+//   tab ditutup, tetapi tetap ada saat halaman dimuat ulang (reload tidak
+//   melempar admin keluar).
 // ============================================================================
 
 let masterApp = null;
@@ -52,7 +57,16 @@ export function getMasterDb() {
 }
 
 export function getMasterAuth() {
-  if (!masterAuth) masterAuth = getAuth(ensureApp());
+  if (!masterAuth) {
+    const app = ensureApp();
+    try {
+      // Persistensi sesi tab sejak awal, sehingga sesi yang dipulihkan setelah
+      // reload juga hanya hidup di tab ini (bukan IndexedDB/localStorage).
+      masterAuth = initializeAuth(app, { persistence: browserSessionPersistence });
+    } catch (e) {
+      masterAuth = getAuth(app); // sudah diinisialisasi sebelumnya
+    }
+  }
   return masterAuth;
 }
 
@@ -105,4 +119,12 @@ export async function signOutAdmin() {
 
 export function onAdminAuthChanged(callback) {
   return onAuthStateChanged(getMasterAuth(), callback);
+}
+
+/** True bila pengguna Auth adalah akun admin (email sama dengan admin-account.js). */
+export function isAdminUser(user) {
+  return (
+    !!user &&
+    String(user.email || "").toLowerCase() === String(ADMIN_EMAIL).toLowerCase()
+  );
 }

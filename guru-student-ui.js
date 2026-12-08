@@ -65,6 +65,34 @@ function clearResult() {
   if (old) old.remove();
 }
 
+// T-19: pembersih kotak hasil untuk pemanggil dari luar modul
+// (mis. toggleAddStudentForm di guru.js bila nanti dirangkai).
+export function clearAddStudentResult() {
+  clearResult();
+}
+
+// T-19: kotak hasil memuat password lengkap siswa, jadi ia harus hilang
+// setiap kali form tambah siswa ditutup/dibuka lagi (tombol + Tambah Siswa,
+// Batal, atau Simpan Siswa) dan saat guru berpindah tab dashboard. Pendetup
+// dipasang DI SINI karena modul ini HANYA termuat di mode multi — mode lama
+// tidak pernah memuat berkas ini dan tidak pernah punya kotak hasil. Memuat
+// ulang halaman juga membersihkannya karena kotak hanya ada di DOM.
+let clearHookInstalled = false;
+function installClearHook() {
+  if (clearHookInstalled) return;
+  clearHookInstalled = true;
+  document.addEventListener("click", (e) => {
+    if (!(e.target instanceof Element)) return;
+    if (
+      e.target.closest("#btnToggleAddStudent") ||
+      e.target.closest("#btnSubmitNewStudent") ||
+      e.target.closest(".nav-tab")
+    ) {
+      clearResult();
+    }
+  });
+}
+
 function ensureStyle() {
   if (document.getElementById("guruStudentUiStyle")) return;
   const s = document.createElement("style");
@@ -81,6 +109,7 @@ function ensureStyle() {
 // Password lengkap hanya ditulis lewat textContent (tidak lewat innerHTML).
 function showResult(namaDisplay, kelas, serverId, fullPassword) {
   ensureStyle();
+  installClearHook();
   clearResult();
   const card = document.getElementById("addStudentCard");
   if (!card) return;

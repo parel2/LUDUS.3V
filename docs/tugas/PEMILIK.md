@@ -10,11 +10,12 @@ Akun Claude tidak mengerjakan ini. Otak memandu pemilik langkah demi langkah dan
 - [ ] **P-06** Buat database data tambahan bila perlu (project Firebase baru, Firestore aktif, tempel `firestore.rules` dari repo, daftarkan lewat panel admin, buat `servers/{kode}` otomatis lewat panel).
 - [ ] **P-07** Periksa pembatasan API key di Google Cloud Console (Risiko #16 di HANDOFF).
 - [ ] **P-08** Ukur waktu login guru (PBKDF2) di HP termurah yang akan dipakai sekolah (Risiko #22).
-- [ ] **P-09** Keputusan T-06 (kode Reset Total) dan T-09 (rencana Authentication) bila sudah ada rancangannya.
+- [ ] **P-09** Keputusan T-09 (rencana Authentication) bila sudah ada rancangannya. (Keputusan T-06 sudah ada: pilihan 3, 2026-12-08.)
 - [ ] **P-10** Sebelum go-live: cadangkan (ekspor) Firestore database 1; hapus variabel Preview `VITE_MODE_MULTI` setelah uji; putuskan sendiri kapan mengaktifkan mode multi di produksi.
 - [ ] **P-11** Konfirmasi build Production (`main`) di Vercel (tab Deployments) dan GitHub Actions hijau setelah merge #22. Per 2026-12-08 Otak membaca lewat API: semua run "Deploy to GitHub Pages" untuk `main` sukses dan status Vercel commit `6fc76ce` sukses; yang masih perlu dipastikan pemilik: deployment itu bertanda Production.
-- [ ] **P-12** Putuskan T-21 (Reset Total di mode lama). Saran: terima perubahan di kedua mode.
+- [x] **P-12** Putuskan T-21 (Reset Total di mode lama). Diputuskan pemilik 2026-12-08: terima perubahan di kedua mode (pilihan 1).
 - [ ] **P-13** Kirim tangkapan layar Rules yang benar-benar terpasang di Console master (`ludus-3cc32`) dan database 1 (`asek-60b15`), tab Rules. T-08 menuntut isi Rules "cocok persis" dan pekerja tidak bisa melihat Console. Jangan menyertakan kunci atau kredensial.
-- [ ] **P-14** Tutup PR #23 (tombol "Close pull request", tanpa merge) lalu hapus branch `kerja/T-19-bolt`. Bolt tidak dipakai lagi (keputusan pemilik 2026-12-08). T-19 dikerjakan ulang oleh pekerja Claude di branch `kerja/T-19`.
+- [ ] **P-14** Hapus branch `kerja/T-19-bolt` (PR #23 sudah ditutup tanpa merge pada 2026-12-08; branch-nya masih ada). Bolt tidak dipakai lagi (keputusan pemilik 2026-12-08). T-19 dikerjakan ulang oleh pekerja Claude di branch `kerja/T-19`.
 - [ ] **P-15** Di GitHub repo > Settings > General, aktifkan "Automatically delete head branches".
 - [ ] **P-16** Setelah PR T-22 (CI) di-merge dan terbukti hijau: aktifkan aturan proteksi branch `main` (Settings > Rules atau Branches) yang mewajibkan pemeriksaan CI hijau sebelum merge. Otak memandu langkahnya dengan tangkapan layar.
+- [ ] **P-17** Sebelum merge PR T-29 (mengubah mode lama): selesaikan P-02 lebih dulu sebagai uji dasar. Preview Vercel memakai mode multi (variabel `VITE_MODE_MULTI=true`), jadi untuk menguji mode lama sesudah perubahan variabel itu harus dimatikan untuk branch `kerja/T-29`. Otak memandu langkahnya dengan tangkapan layar. Jangan menguji dengan data siswa asli.

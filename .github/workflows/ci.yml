@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  tes-dan-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Pasang dependensi
+        run: npm ci
+      - name: Jalankan tes
+        run: npm test
+      - name: Build mode lama (tanpa VITE_MODE_MULTI)
+        run: npm run build
+      - name: Build mode multi (VITE_MODE_MULTI=true)
+        run: npm run build
+        env:
+          VITE_MODE_MULTI: "true"

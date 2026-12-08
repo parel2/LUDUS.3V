@@ -4,8 +4,8 @@
 - Jenis: KEPUTUSAN
 - Ukuran: S
 - Bergantung pada: tidak ada
-- Status: BUTUH-KEPUTUSAN
-- Diselesaikan oleh: -
+- Status: SELESAI
+- Diselesaikan oleh: keputusan pemilik, dicatat Otak lewat PR dokumen 2026-12-08
 
 ## Masalah
 Temuan F7 di `docs/laporan/T-04.md` (rekomendasi R6), dibaca ulang Otak di `guru.js::syncStudentModuleProgress` pada `main` `06da8c2`. Ini terjadi di mode lama juga, jadi memengaruhi siswa sungguhan.
@@ -23,4 +23,8 @@ Di `guru.js`, pendengar daftar esai memanggil `syncStudentModuleProgress` untuk 
 - B: Otak mengubah Status menjadi SELESAI dan menulis tugas KODE S yang sesuai, dengan peringatan mode lama dan langkah uji pemilik.
 
 ## Catatan hasil
-(keputusan pemilik dicatat Otak)
+**Keputusan pemilik: pilihan B (perbaiki).**
+- Sempat ada catatan serah terima bahwa pemilik berkata "jangan ada perubahan di mode lama dulu". Pada 2026-12-08 pemilik menjelaskan maksudnya: mode lama BOLEH diubah bila perlu dan penting. Perbaikan ini dinilai penting karena tanggal selesai modul siswa sungguhan terus bergeser.
+- Tugas kode: **T-29**. Otak menyarankan pemilik menjalankan uji dasar mode lama (P-02) SEBELUM merge T-29, supaya hasil sebelum dan sesudah bisa dibandingkan.
+- Selama T-29 belum ter-merge: filter periode Export Nilai bisa salah; jangan dijadikan dasar keputusan penting.
+- Data yang sudah terlanjur bergeser tidak dipulihkan oleh T-29 (lihat tugasnya).

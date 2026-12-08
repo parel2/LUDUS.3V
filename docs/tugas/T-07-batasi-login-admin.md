@@ -24,4 +24,4 @@ Boleh mengubah: `login.js` (hanya jalur `loginGuruMulti` bagian sign-in admin), 
 - Login guru terdaftar tidak terpengaruh.
 
 ## Catatan hasil
-(diisi pekerja)
+(Kunci tugas: sesi pekerja mulai mengerjakan T-07 pada 2026-12-08. Progres per langkah ada di kotak centang PR. Catatan hasil akhir diisi di akhir pekerjaan.)

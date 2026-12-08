@@ -101,3 +101,47 @@ Rollback hanya mengganti versi situs. Ia tidak menghapus, memulihkan, atau memin
 4. **Data yang sudah terhapus.** Siswa yang dihapus guru atau admin, dan data yang terhapus oleh Reset Total, tidak kembali oleh rollback. Satu-satunya jalan pulih adalah cadangan Firestore yang disiapkan sebelum go-live (prasyarat di `docs/GO-LIVE.md`).
 5. **Perubahan kode di mode lama.** Tugas yang diberi persetujuan pemilik untuk mengubah mode lama tidak dibatalkan oleh Jalur A atau B. Gunakan Jalur C.
 6. **Tulisan yang masih tertahan di perangkat (kemungkinan, belum diuji).** Firestore menyimpan tulisan yang dibuat saat offline di penyimpanan perangkat dan mengirimkannya begitu koneksi ke database yang sama tersambung lagi. Nilai atau progres yang dikerjakan siswa di server selain 01 saat offline dan belum terkirim sebelum rollback bisa tertahan di perangkat itu, karena mode lama tidak menyambung ke server tersebut. Ini berdasarkan pemahaman cara kerja Firestore, bukan pembacaan kode proyek. Untuk meminimalkan risikonya, sebelum rollback (bila keadaan memungkinkan) minta pengguna online sebentar.
+
+## 8. Uji cepat sesudah rollback
+
+Lakukan setelah Jalur A atau B selesai. Waktunya sekitar 10 menit. Centang satu per satu.
+
+- [ ] **1. Buka situs di jendela privat.** Jendela privat tidak memakai salinan lama di perangkatmu. Muat ulang sekali setelah terbuka.
+- [ ] **2. Pesan salah kode di form guru.** Pilih tab guru, isi nama sembarang, password sembarang, dan kode sembarang yang pasti salah (jangan pakai kode asli), lalu masuk. Hasil yang benar untuk mode lama: pesan bahwa Kode Guru salah dan akses ditolak. Bila yang muncul pesan "Nama, password, atau kode salah", situs MASIH mode multi: kembali ke Jalur A atau B dan periksa variabelnya. Uji ini aman: mode lama menolak kode salah sebelum menyentuh database, jadi tidak membuat akun apa pun. (Bila pesannya "Login guru sedang dinonaktifkan", lihat Jalur C.)
+- [ ] **3. Login guru lama.** Masuk dengan akun guru yang sudah ada di server 1 sebelum mode multi (nama dan password lama, kode guru bawaan). Dashboard guru terbuka dan daftar siswa server 1 tampil. Jangan memakai nama guru baru.
+- [ ] **4. Login siswa lama tanpa akhiran.** Keluar dari akun guru, lalu masuk sebagai siswa lama. Daftar modul kelasnya tampil.
+- [ ] **5. Login siswa server 01 berakhiran.** Masuk sebagai siswa yang didaftarkan selama mode multi di server 01, dengan password lengkap (password dasar + 2 angka akhiran). Seharusnya masuk.
+- [ ] **6. (Opsional) Siswa server lain.** Masuk sebagai siswa dari server selain 01. Di mode lama ia seharusnya GAGAL dengan pesan bahwa nama, kelas, atau password salah. Itu perilaku yang diharapkan, bukan kerusakan (lihat bagian 6).
+- [ ] **7. (Opsional, teknis) Tidak ada lalu lintas ke master.** Buka alat pengembang peramban, tab Network, saring `ludus-3cc32`, lalu muat ulang halaman login dan login. Tidak boleh ada permintaan ke alamat itu.
+- [ ] **8. Beri tahu pengguna.** Minta semua guru dan siswa menekan Keluar atau menutup tab, lalu masuk lagi (alasannya di bagian 6, "Sesi login yang masih terbuka").
+- [ ] **9. Bila memakai Jalur A:** lanjutkan ke Jalur B supaya penayangan otomatis hidup lagi.
+
+Bila salah satu uji 2 sampai 5 gagal: jangan menghapus data apa pun. Ulangi Jalur A dengan deployment lain, atau periksa Jalur B langkah 2 (variabel masih tersisa, termasuk variabel tingkat tim), lalu ulangi uji ini.
+
+## 9. Dasar pernyataan
+
+Semua baris berikut diperiksa dengan membaca berkas di `main` (komit `3118e0a`). Tidak ada yang dijalankan.
+
+| Pernyataan | Dibaca di | Status |
+|---|---|---|
+| Mode multi hanya bila nilainya teks `true`; nilai ditanam saat build | `app-mode.js` | dibaca |
+| Mode lama tidak membaca atau menulis `ludus.activeServer` dan selalu memakai server 1 | `firebase-config.js` (`readStoredServer`, `saveActiveServer`, `clearActiveServer` dijaga `MODE_MULTI`; tanpa kunci, `useServer(server1Config)`) | dibaca |
+| `ludus.teacherCache` hanya dipakai jalur login guru multi, sah 7 hari | `login.js` (`loginGuruMulti`, `offlineTeacherLogin`, `TEACHER_CACHE_MAX_AGE_MS`) | dibaca |
+| Reset Total tidak menghapus kunci `ludus.*` dan menghapus semua data server yang tersambung | `reset-storage.js`, `guru.js` (`executeReset`) | dibaca |
+| Penjaga server guru dan siswa hanya aktif di mode multi; `guru.js` hanya memeriksa peran | `teacher-session-guard.js`, `student-session-guard.js`, `guru.js` | dibaca |
+| Login guru lama: kode bawaan, pesan salah kode sebelum menyentuh database, daftarkan otomatis bila tidak cocok, bisa dimatikan lewat flag | `login.js` (`loginGuruLegacy`), `app-mode.js` | dibaca |
+| Pesan salah isian di mode multi berbeda dari mode lama | `login.js` (`GENERIC_FAIL`, `loginGuruMulti`) | dibaca |
+| Siswa baru memakai hash lama dari password lengkap; mode lama mencocokkan hash dari password yang diketik; mode multi mencocokkan password lengkap | `student-register.js`, `login.js` (`loginSiswa`), `student-login.js` | dibaca |
+| `/admin.html` di mode lama kembali ke login tanpa memuat Firebase | `admin.js` | dibaca |
+| Identitas pembuat (`createdBy` dan sejenisnya) hanya dipakai sebagai catatan, tidak untuk menyaring | `guru.js`; analisis di `docs/HANDOFF.md` bagian 7 | dibaca |
+| Halaman dibuka dengan mengambil dari internet lebih dulu, berkas lain dari cache lebih dulu | `public/sw.js` | dibaca; perilaku di perangkat nyata belum diuji |
+| GitHub Pages tidak menyetel `VITE_MODE_MULTI` | tercatat di `docs/HANDOFF.md` bagian 3; `deploy.yml` tidak dibaca ulang di tugas ini | dibaca dari dokumen |
+| Variabel Vercel hanya berlaku untuk deployment baru; Instant Rollback mengembalikan ke deployment lama tanpa build; paket Hobby hanya ke deployment tepat sebelumnya; penayangan otomatis mati setelah rollback | dokumentasi Vercel (dicari 8 Desember 2026) | dibaca; belum dicoba di proyek ini |
+
+Yang TIDAK diperiksa atau dijalankan:
+
+- Tidak ada langkah dijalankan di browser, Vercel, atau GitHub. `npm test` dan `npm run build` tidak dijalankan (tugas dokumen tanpa perubahan kode; tidak ada shell).
+- `kuis.js` tidak dibaca. Perilaku kuis bila sesi siswa dari server lain terbawa ke mode lama tidak diverifikasi; karena itu dokumen menyarankan semua pengguna keluar dan masuk lagi.
+- Bahwa Vite memberi nama berkas yang berubah ketika isinya berubah (perilaku bawaan Vite) tidak diperiksa pada build proyek ini. Pernyataan "perangkat online mendapat versi baru begitu dimuat ulang" bergantung padanya.
+- Cara Firestore menahan tulisan offline (bagian 7 butir 6) berasal dari pemahaman umum, bukan dari kode proyek.
+- Tampilan dasbor Vercel dan GitHub (nama tombol dan menu) berasal dari dokumentasi dan bisa berbeda di layarmu.

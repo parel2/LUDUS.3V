@@ -4,8 +4,8 @@
 - Jenis: TINJAU
 - Ukuran: M
 - Bergantung pada: tidak ada
-- Status: BELUM
-- Diselesaikan oleh: -
+- Status: SELESAI
+- Diselesaikan oleh: PR #16, 2026-12-08
 
 ## Tujuan
 PR #10 (login siswa dengan akhiran kode server, pendaftaran siswa, penjaga halaman siswa) ter-merge tanpa tinjauan independen dan tanpa uji browser. Nilai apakah aman dibiarkan di `main`.
@@ -26,4 +26,20 @@ Boleh menulis: `docs/laporan/T-01.md` dan berkas tugas ini (Status dan Catatan h
 - Bila ada perbaikan yang perlu, usulkan tugas baru di Catatan hasil (Otak yang membuatnya).
 
 ## Catatan hasil
-(diisi pekerja)
+
+**Apa yang berubah:** hanya `docs/laporan/T-01.md` (laporan lengkap) dan berkas tugas ini. Tidak ada kode yang disentuh.
+
+**Rekomendasi:** PR #10 aman dibiarkan di `main` (mode lama tidak terpengaruh menurut pembacaan diff). Mode multi belum boleh dipakai untuk go-live sebelum checklist E (HANDOFF bagian 10) dijalankan di Preview. Tidak ada temuan TINGGI; satu SEDANG, empat RENDAH, satu INFO.
+
+**Cara verifikasi:**
+- Dijalankan: `node --test` pada salinan modul murni PR #10 (Node v22.23.5): 26 uji, 26 lulus. Salinan, bukan checkout repo.
+- Dilihat: status Vercel untuk head PR #10 = `success` (build Preview).
+- TIDAK dijalankan: `npm ci`, `npm run build` (kedua mode), seluruh uji browser, `student-login.js` dan `guru-student-ui.js` (hanya dibaca). Status build Production tidak diperiksa.
+
+**Risiko baru yang ditemukan:** hasil kosong dari cache pada koneksi "ada tapi tidak tembus" bisa tampil sebagai "password salah" (SEDANG); password lengkap siswa tetap di DOM saat form tambah siswa ditutup lalu dibuka (RENDAH). Rincian di laporan.
+
+**Saran tugas berikutnya (Otak yang membuat):**
+1. KODE S: deteksi hasil kosong `fromCache` sebagai gangguan jaringan di `student-login.js` + uji.
+2. KODE S: hapus `#addStudentResult` saat form tambah siswa ditutup di `guru.js`.
+3. PEMILIK: jalankan checklist E di Preview (`VITE_MODE_MULTI=true`) dan konfirmasi build Production hijau.
+4. Dari papan yang ada, tugas BELUM berikutnya yang bisa diambil: T-02 (kerangka laporan sudah ter-merge lewat PR #14; branch `kerja/T-02` ada tanpa PR terbuka, jadi berstatus TERPUTUS).

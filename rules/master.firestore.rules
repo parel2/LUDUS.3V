@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // RULES MASTER (project ludus-3cc32). Disimpan di repo sebagai dokumentasi.
+    // Jangan di-deploy dari repo ini: pemasangan dilakukan pemilik lewat Firebase Console.
+    //
+    // Hanya akun admin (satu akun Firebase Auth) yang boleh membaca daftar dan menulis.
+    // Siapa pun boleh membaca SATU dokumen bila tahu id-nya (get), karena login guru
+    // dan siswa membaca servers/{kode} dan teachers/{nama} sebelum ada sesi.
+
+    match /servers/{id} {
+      allow get: if true;
+      allow list, create, update, delete: if request.auth != null
+        && request.auth.token.email == 'parel3765@gmail.com';
+    }
+
+    match /teachers/{id} {
+      allow get: if true;
+      allow list, create, update, delete: if request.auth != null
+        && request.auth.token.email == 'parel3765@gmail.com';
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -238,6 +238,8 @@ async function loginGuruLegacy(nama, password, kode) {
 //      Firebase Auth TIDAK disentuh (Tahap 3A 0.1, HANDOFF Risiko #20).
 //   3. Dokumen guru TIDAK ADA (teacher === null): coba sign-in admin (Firebase
 //      Auth). Berhasil -> penanda sesi admin + admin.html.
+//      (T-07) Sebelum sign-in, jeda bertahap di sisi klien (login-throttle.js)
+//      dicek; selama jeda, Auth tidak dipanggil dan pesannya tetap pesan umum.
 //   4. Gagal semua -> pesan umum yang tidak membocorkan mana yang salah.
 //   5. Master tidak terjangkau -> hanya boleh masuk bila ada cache guru yang
 //      sama DAN server aktif tersimpan, cache belum lewat 7 hari, dan
@@ -505,7 +507,26 @@ async function loginGuruMulti(nama, password, kode) {
       return false;
     }
 
-    // 3. Dokumen guru TIDAK ADA: coba sign-in admin
+    // 3. Dokumen guru TIDAK ADA: coba sign-in admin.
+    // (T-07) Jeda bertahap di sisi klien. Dimuat dinamis dan hanya di jalur
+    // ini; bila gagal dimuat, pembatas dilewati (admin tidak boleh terkunci
+    // karena galat pemuatan). Selama jeda, Auth tidak dipanggil dan pesannya
+    // sama dengan kredensial salah, jadi tidak membocorkan apakah nama itu
+    // terdaftar.
+    let throttle = null;
+    try {
+      throttle = await import("./login-throttle.js");
+    } catch (err) {
+      console.warn("Pembatas login admin gagal dimuat, dilewati:", err);
+    }
+    let throttleState = null;
+    if (throttle) {
+      throttleState = throttle.loadState(sessionStorage);
+      if (throttle.secondsToWait(throttleState, Date.now()) > 0) {
+        showError(GENERIC_FAIL);
+        return false;
+      }
+    }
     try {
       await master.signInAdmin(nama, password, kode);
     } catch (err) {
@@ -514,6 +535,13 @@ async function loginGuruMulti(nama, password, kode) {
       } else if (err && err.code === "auth/too-many-requests") {
         showError("Terlalu banyak percobaan. Coba lagi beberapa saat lagi.");
       } else if (err && AUTH_CREDENTIAL_CODES.has(err.code)) {
+        // Hanya kegagalan kredensial yang dihitung (bukan jaringan/galat lain).
+        if (throttle) {
+          throttle.saveState(
+            sessionStorage,
+            throttle.registerFailure(throttleState, Date.now())
+          );
+        }
         showError(GENERIC_FAIL); // 4. tidak membocorkan mana yang salah
       } else {
         console.error("Sign-in admin gagal (bukan salah isian):", err);
@@ -521,6 +549,7 @@ async function loginGuruMulti(nama, password, kode) {
       }
       return false;
     }
+    if (throttle) throttle.clearState(sessionStorage); // berhasil: penghitung reset
     startAdminSession();
     return false;
   } catch (err) {

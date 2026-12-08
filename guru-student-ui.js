@@ -60,7 +60,7 @@ function setSaving(on) {
   btn.textContent = on ? "Menyimpan..." : "Simpan Siswa";
 }
 
-export function clearResult() {
+function clearResult() {
   const old = document.getElementById(RESULT_ID);
   if (old) old.remove();
 }

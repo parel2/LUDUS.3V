@@ -23,4 +23,4 @@ Boleh membuat: `docs/ROLLBACK.md`, mengubah berkas tugas ini. Dilarang: kode dan
 - Pernyataan tentang perilaku diperiksa terhadap kode.
 
 ## Catatan hasil
-(diisi pekerja)
+Sedang dikerjakan oleh sesi Pekerja (branch `kerja/T-13`). Catatan hasil diisi setelah semua langkah selesai.

@@ -21,6 +21,8 @@ Boleh mengubah: `docs/HANDOFF.md` dan berkas tugas ini. Dilarang: `docs/SPEC.md`
 5. Bagian 10 (checklist uji manual): tambahkan butir uji browser 5A (login guru, hapus `ludus.activeServer` lalu muat ulang `guru.html` harus kembali ke login, Reset Total di server uji lalu `ludus.activeServer` dan `ludus.teacherCache` tetap ada) dan butir uji login siswa saat sinyal lemah (rujuk T-18).
 6. Bagian 9: perbaiki kalimat ganda dan tanda ":" ganda (mis. "Sisa catatan lama::").
 7. Tambahkan catatan: setiap kunci storage baru yang ditulis aplikasi harus masuk daftar di `reset-storage.js`.
+8. Risiko #21: perbarui uraian penyimpangan batas 7 hari: login offline saat ini menulis ulang `savedAt` (lihat T-23); sebut bahwa SPEC bagian 8 benar dan kodelah yang menyimpang sampai T-23 selesai. Bila T-23 sudah SELESAI di `main`, tulis bahwa penyimpangan itu sudah ditutup.
+9. Bagian 5 (kunci storage): tambahkan kunci `sessionStorage["ludus.adminThrottle"]` (`{fails, until}`, dari `login-throttle.js`, T-07) dan modulnya di peta kode (bagian 3). Tambahkan ringkasan hasil T-03 dan T-04 (rujuk `docs/laporan/T-04.md`, rekomendasi R1 sampai R7) di bagian 9 (daftar kerja Tahap 5), tanpa menyalin seluruh laporan.
 
 ## Kriteria selesai
 - Setiap perubahan dapat ditelusuri ke kode di `main` atau ke laporan T-01 dan T-02; daftar perubahan ada di Catatan hasil.

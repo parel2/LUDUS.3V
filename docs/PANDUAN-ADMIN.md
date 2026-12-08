@@ -169,3 +169,16 @@ Panel tidak bisa memulihkannya. Akun admin adalah akun Firebase Authentication d
 
 **J. Daftar siswa mungkin dobel setelah koneksi lemah.**
 Cari nama siswa di menu **Siswa** sebelum mendaftarkan lagi (bagian 4).
+
+## 9. Yang tidak boleh dilakukan
+
+- **Jangan menulis password, kode, hash, atau isian akun admin di chat, di repo, di issue, di dokumen, atau di tangkapan layar yang dibagikan.** Sampaikan password dan kode ke guru atau siswa lewat jalur terpisah yang aman, bukan lewat tempat yang tersimpan permanen.
+- **Jangan mengubah kode server.** Panel mengunci kodenya. Jangan mengakali dengan menghapus dokumen server di Console lalu membuatnya lagi dengan kode lain bila sudah ada guru atau siswa yang memakainya: guru menyimpan kode server lama, dan siswa membawa dua digit terakhir password sebagai kode server.
+- **Jangan memakai config master sebagai server data.** Master hanya menyimpan daftar server dan akun guru, bukan data siswa. Panel menolaknya; jangan mengakalinya lewat Console.
+- **Jangan memakai nama login admin sebagai nama guru.** Itu mengunci login admin (bagian 8, butir B).
+- **Jangan mendaftarkan dua server pada satu project Firebase** kecuali kamu sadar keduanya akan berbagi data yang sama.
+- **Jangan mengubah `projectId` server 01 atau data database lama (project `asek-60b15`).** Itu database siswa sungguhan.
+- **Jangan mengaktifkan mode multi di produksi** sebelum go-live yang diputuskan pemilik. Panel admin hanya untuk mode multi.
+- **Jangan menghapus dokumen guru atau server lewat Console** kecuali untuk pemulihan di bagian 8.
+- **Jangan mendaftarkan ulang siswa** sebelum mencari namanya lebih dulu (bagian 4).
+- **Jangan meninggalkan panel terbuka di komputer atau HP bersama.** Tekan **Keluar** setelah selesai.

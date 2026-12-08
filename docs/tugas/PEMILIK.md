@@ -12,3 +12,5 @@ Akun Claude tidak mengerjakan ini. Otak memandu pemilik langkah demi langkah dan
 - [ ] **P-08** Ukur waktu login guru (PBKDF2) di HP termurah yang akan dipakai sekolah (Risiko #22).
 - [ ] **P-09** Keputusan T-06 (kode Reset Total) dan T-09 (rencana Authentication) bila sudah ada rancangannya.
 - [ ] **P-10** Sebelum go-live: cadangkan (ekspor) Firestore database 1; hapus variabel Preview `VITE_MODE_MULTI` setelah uji; putuskan sendiri kapan mengaktifkan mode multi di produksi.
+- [ ] **P-11** Konfirmasi build Production (`main`) di Vercel dan GitHub Actions hijau setelah merge PR #10, #11, dan #18 (T-01 mencatat ini belum diperiksa siapa pun).
+- [ ] **P-12** Putuskan T-21 (Reset Total di mode lama). Saran: terima perubahan di kedua mode.

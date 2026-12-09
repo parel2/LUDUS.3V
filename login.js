@@ -17,6 +17,11 @@ import { MODE_MULTI, LEGACY_TEACHER_CODE_ENABLED } from "./app-mode.js";
 import { verifySecret } from "./crypto-hash.js";
 import { loginSiswaMulti } from "./student-login.js";
 import { STUDENT_MESSAGES, classifyFirebaseError } from "./student-login-plan.js";
+import {
+  shouldRefreshTeacherCache,
+  LOGIN_SOURCE_ONLINE,
+  LOGIN_SOURCE_OFFLINE,
+} from "./teacher-cache-policy.js";
 
 // Mode lama: seed saat halaman dimuat (seperti sebelumnya).
 // Mode multi: TIDAK saat halaman login dimuat. seedModules() dipanggil hanya
@@ -374,7 +379,12 @@ function reconcileCacheWithMaster(normNama, teacher) {
 // dan namaDisplay||nama dari session; ia tidak membaca dokumen guru di koleksi
 // users, jadi tidak ada dokumen yang perlu dibuat di server data.
 // Kegagalan dilempar sebagai userError() dengan pesan yang tepat sasaran.
-function startTeacherSession(normNama, teacher, serverId, config) {
+//
+// (T-23) `source` menentukan apakah cache login offline (termasuk savedAt)
+// diperbarui. Hanya login ONLINE yang boleh memperbaruinya; login offline
+// tidak boleh, supaya batas 7 hari tidak bergeser. Bawaan "online" menjaga
+// pemanggil lama (loginGuruMulti) tetap berperilaku sama.
+function startTeacherSession(normNama, teacher, serverId, config, source = LOGIN_SOURCE_ONLINE) {
   try {
     useServer(config, serverId); // melempar bila config tidak valid / master
   } catch (e) {
@@ -385,7 +395,9 @@ function startTeacherSession(normNama, teacher, serverId, config) {
     // Tanpa ini guru.html akan jatuh ke server 1 secara diam-diam.
     throw userError(STORAGE_FAIL);
   }
-  cacheTeacher(normNama, teacher);
+  if (shouldRefreshTeacherCache(source)) {
+    cacheTeacher(normNama, teacher);
+  }
 
   const session = {
     id: "t_" + normNama,
@@ -427,7 +439,8 @@ async function offlineTeacherLogin(normNama, password, kode) {
     return false;
   }
   if (!(await teacherMatches(cache, password, kode))) return false;
-  startTeacherSession(normNama, cache, stored.serverId, stored.config);
+  // (T-23) Login offline tidak memperbarui cache/savedAt.
+  startTeacherSession(normNama, cache, stored.serverId, stored.config, LOGIN_SOURCE_OFFLINE);
   return true;
 }
 

@@ -74,8 +74,14 @@ test("mode multi: createdAt bukan angka ditolak", () => {
   }
 });
 test("mode multi: now bukan angka sah ditolak (gagal tertutup)", () => {
+  // Dipanggil langsung (bukan lewat cek) supaya nilai bawaan parameter tidak
+  // menggantikan undefined.
   for (const bad of [undefined, null, NaN, "1700000000000"]) {
-    assert.deepEqual(cek(NOW, bad), KEDALUWARSA, "now=" + String(bad));
+    assert.deepEqual(
+      evaluateTeacherSession({ multi: true, user: guru("01"), activeServerId: "01", storedServerId: "01", now: bad }),
+      KEDALUWARSA,
+      "now=" + String(bad)
+    );
   }
 });
 test("mode multi: jam mundur sampai satu menit masih lolos", () => {

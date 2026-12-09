@@ -25,4 +25,4 @@ Boleh mengubah: `guru.js` (satu fungsi pembantu kecil dan satu baris panggilan d
 - Catatan hasil memuat peringatan konflik dan langkah uji browser untuk pemilik (login guru mode multi; hapus siswa uji berfungsi normal; ubah `ludus.activeServer` di Local Storage lalu coba hapus siswa tanpa memuat ulang: aksi harus ditolak dengan pesan).
 
 ## Catatan hasil
-(diisi pekerja)
+(sedang dikerjakan di PR draft T-27; diisi pekerja saat selesai)

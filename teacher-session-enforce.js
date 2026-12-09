@@ -21,6 +21,7 @@ if (MODE_MULTI) {
     user,
     activeServerId: getActiveServerId(),
     storedServerId: stored ? stored.serverId : null,
+    now: Date.now(),
   });
   if (!verdict.ok) {
     console.warn("Halaman guru dihentikan, login ulang diperlukan:", verdict.reason);

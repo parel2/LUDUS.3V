@@ -4,8 +4,8 @@
 - Jenis: KODE
 - Ukuran: S
 - Bergantung pada: tidak ada
-- Status: BELUM
-- Diselesaikan oleh: -
+- Status: SELESAI
+- Diselesaikan oleh: PR #35, 2026-12-09
 
 ## Persetujuan pemilik dan peringatan mode lama
 Keputusan T-28 pilihan B (perbaiki) dan izin mengubah mode lama bila perlu dan penting, dari pemilik di chat 2026-12-08. **Tugas ini MENYENTUH MODE LAMA**, yang dipakai siswa sungguhan. Izin berlaku hanya untuk perubahan yang dijelaskan di Lingkup. Pekerja tidak boleh memperluasnya.
@@ -34,4 +34,34 @@ Boleh mengubah: `guru.js` (hanya fungsi `syncStudentModuleProgress` dan satu bar
 - **Catatan uji:** variabel Vercel `VITE_MODE_MULTI=true` menyala untuk semua Preview, jadi Preview tidak menunjukkan mode lama. Menguji mode lama sebelum merge butuh variabel itu dimatikan untuk branch ini. Otak memandu langkahnya dengan tangkapan layar; jangan menguji dengan data siswa asli.
 
 ## Catatan hasil
-(diisi pekerja)
+
+**Apa yang berubah** (3 berkas kode/uji + berkas tugas ini):
+- `progress-merge.js` (baru, murni): fungsi `mergeEssayProgress(progress, moduleId, { essayPoints, pendingCount, now })` mengembalikan `{ updated, changed }`. Rumus `score` sama persis dengan yang lama. `completedAt` dipertahankan bila entry sudah `selesai` dan `completedAt` angka positif; diisi `now` hanya saat baru berpindah dari menunggu ke selesai atau `completedAt` hilang; tidak pernah ditulis `undefined`.
+- `guru.js`: satu baris impor baru, dan di `syncStudentModuleProgress` blok `progress.map(...)` diganti pemanggilan `mergeEssayProgress`; bila `changed` false, fungsi berhenti tanpa `updateDoc` dan tanpa `waitForWriteSync`. Pembacaan `studentSnap`, penyaringan `allEsai`, dan perhitungan `essayPoints`/`pendingCount` tidak disentuh. Pendengar `onSnapshot` esai, `submitEsaiNilai`, `export-nilai.js`, `kuis.js`, dan `public/sw.js` tidak disentuh. Diff `guru.js`: 7 baris ditambah, 15 dihapus.
+- `tests/progress-merge.test.mjs` (baru): 13 uji untuk semua kasus yang diminta Langkah 4, ditambah satu uji "dipanggil dua kali berturut-turut, panggilan kedua changed false" dan satu uji progress bukan array atau moduleId tidak ada.
+
+**Berlaku di mode lama dan mode multi.** `syncStudentModuleProgress` dipakai kedua mode, jadi perubahan ini aktif di keduanya (izin pemilik di bagian Persetujuan).
+
+**Diverifikasi (DIJALANKAN di salinan branch, commit `20d127b`, Node v22.23.5):**
+- `npm ci`: berhasil.
+- `npm test`: 89 tes, 89 lulus, 0 gagal (sebelumnya 76 di `main`; 13 baru dari tugas ini).
+- `npm run build` tanpa flag: berhasil. `VITE_MODE_MULTI=true npm run build`: berhasil. `guru` ikut terbangun (62,75 kB) di keduanya.
+- Check CI `tes-dan-build` di PR #35: hasil `success`. Jumlah tes di log CI ("# tests", "# pass", "# fail") TIDAK terbaca oleh saya karena log Actions tidak bisa dibuka dari sesi ini; angka 89 di atas berasal dari jalanan lokal saya, bukan dari log CI.
+
+**Belum terbukti / hanya dibaca:**
+- Perilaku di browser dan di Firestore sungguhan belum diuji (tidak ada browser atau akses Firebase di sesi ini). Fungsi murni terbukti oleh uji; sambungannya ke `guru.js` hanya dibaca dan di-build, belum dijalankan.
+- Mode lama belum diuji (P-02 gugur menurut keputusan 13, tetapi uji manual di bawah tetap disarankan).
+- Tidak ada pengamatan pada data siswa asli.
+
+**Risiko dan batas:**
+- Peringatan konflik: pemilik sering mengubah `guru.js` langsung. Branch ini dibuat dari `main` `c6db9e2`; `guru.js` di `main` belum berubah sejak itu saat diperiksa. Ada juga branch kerja lain yang terbuka (`kerja/T-18`, `T-23`, `T-24`, `T-27`); saya TIDAK memeriksa apakah ada yang menyentuh `guru.js`, jadi konflik mungkin muncul saat salah satunya di-merge lebih dulu. Bila itu terjadi, minta "revisi T-29".
+- `completedAt` yang SUDAH terlanjur bergeser di data lama tidak dipulihkan (sumber nilai aslinya tidak diketahui). Menurut keputusan 13, data server 1 sudah dikosongkan sehingga ini tidak lagi mengganggu.
+- Tulis ulang `progress` tetap tanpa transaksi: dua guru yang menilai esai siswa yang sama pada saat bersamaan masih bisa saling menimpa. Saran tugas lanjutan (bukan bagian tugas ini): pakai transaksi Firestore atau `updateDoc` pada entry tunggal.
+- Modul baru `progress-merge.js` ikut build, tetapi versi cache service worker belum dinaikkan. Itu urusan T-16; pekerja tidak boleh menyentuh `public/sw.js`. Akibatnya perangkat yang masih memakai cache lama mungkin tetap menjalankan `guru.js` versi lama sampai cache dinaikkan.
+
+**Langkah uji untuk pemilik** (jangan pakai data siswa asli; pakai siswa dan modul uji):
+1. Matikan `VITE_MODE_MULTI` untuk branch `kerja/T-29` di Vercel bila ingin menguji mode lama (Preview bawaan selalu mode multi). Otak bisa memandu dengan tangkapan layar.
+2. Siapkan satu siswa uji dengan satu modul yang punya esai dan sudah dikerjakan, dengan satu esai belum dinilai.
+3. Login guru, buka tab Penilaian Esai, tutup, buka lagi (dua kali berturut-turut). Di Firebase Console, koleksi `users`, bidang `progress` siswa uji: `completedAt` modul yang sudah selesai TIDAK boleh berubah di antara dua pembukaan.
+4. Nilai satu esai terakhir pada modul uji. Modul itu harus menjadi `selesai` dengan `completedAt` waktu sekarang.
+5. Export Nilai dengan filter periode: tanggalnya harus cocok dengan `completedAt` tadi.

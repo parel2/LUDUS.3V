@@ -6,10 +6,16 @@
 // ke server 1; bila session guru memuat serverId yang berbeda dari server
 // aktif, guru akan membaca/menulis data server yang salah (termasuk Reset
 // Total). Keduanya = suruh login ulang, bukan lanjut diam-diam.
+
+// Batas umur session guru (T-24, temuan F3 di docs/laporan/T-04.md).
+// 12 jam adalah USULAN Otak, belum diputuskan pemilik; ubah di sini saja.
+export const TEACHER_SESSION_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
 export const TEACHER_REASONS = {
   NO_STORED_SERVER: "no-stored-server",
   NO_SESSION_SERVER: "no-session-server",
   SERVER_MISMATCH: "server-mismatch",
+  SESSION_EXPIRED: "session-expired",
 };
 
 /**

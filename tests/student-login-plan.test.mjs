@@ -5,6 +5,7 @@ import {
   classifyServerDoc,
   choosePrimarySource,
   classifyFirebaseError,
+  classifyNoMatch,
   failureMessage,
   STUDENT_MESSAGES,
 } from "../student-login-plan.js";
@@ -80,6 +81,30 @@ test("classifyFirebaseError: TypeError bukan jaringan", () => {
   assert.equal(classifyFirebaseError({ code: "deadline-exceeded" }, true), "network");
   assert.equal(classifyFirebaseError({ code: "permission-denied" }, true), "denied");
   assert.equal(classifyFirebaseError(new Error("x"), false), "network");
+});
+
+test("classifyNoMatch: hasil kosong dari cache saat tampak online = network (T-18)", () => {
+  assert.equal(classifyNoMatch({ fromCache: true, online: true }), "network");
+});
+
+test("classifyNoMatch: hasil kosong dari server = nomatch (password memang tidak cocok)", () => {
+  assert.equal(classifyNoMatch({ fromCache: false, online: true }), "nomatch");
+  assert.equal(classifyNoMatch({ fromCache: false, online: false }), "nomatch");
+});
+
+test("classifyNoMatch: hasil kosong dari cache saat offline tetap network", () => {
+  assert.equal(classifyNoMatch({ fromCache: true, online: false }), "network");
+});
+
+test("classifyNoMatch: masukan tidak lengkap tidak melempar dan tidak dianggap jaringan", () => {
+  assert.equal(classifyNoMatch(), "nomatch");
+  assert.equal(classifyNoMatch({}), "nomatch");
+});
+
+test("classifyNoMatch dan failureMessage: cache kosong tidak jadi pesan password salah", () => {
+  const out = classifyNoMatch({ fromCache: true, online: true });
+  assert.equal(failureMessage([out]), STUDENT_MESSAGES.NETWORK);
+  assert.notEqual(failureMessage([out]), STUDENT_MESSAGES.NOMATCH);
 });
 
 test("failureMessage: galat menang atas nomatch; tanpa galat = pesan periksa password", () => {

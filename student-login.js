@@ -35,6 +35,7 @@ import {
   classifyServerDoc,
   choosePrimarySource,
   classifyFirebaseError,
+  classifyNoMatch,
   failureMessage,
   STUDENT_MESSAGES,
 } from "./student-login-plan.js";
@@ -133,12 +134,13 @@ async function runStep(step, ctx, input) {
   }
 
   if (!matched) {
-    // Offline, getDocs bisa mengembalikan hasil kosong dari cache tanpa galat:
-    // jangan dianggap "password salah".
-    if (snap.metadata && snap.metadata.fromCache && !isOnline()) {
-      return { outcome: "network" };
-    }
-    return { outcome: "nomatch" };
+    // Hasil kosong dari cache (fromCache) berarti server tidak terjangkau,
+    // walau navigator.onLine true (T-18): jangan dianggap "password salah".
+    return {
+      outcome: classifyNoMatch({
+        fromCache: !!(snap.metadata && snap.metadata.fromCache),
+      }),
+    };
   }
 
   if (!saveActiveServer(r.serverId, r.config)) {

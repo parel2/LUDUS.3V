@@ -31,6 +31,7 @@ import { waitForWriteSync, waitForDeleteSync, isOnline } from "./sync-helpers.js
 import { exportNilaiExcel } from "./export-nilai.js";
 import { MODE_MULTI } from "./app-mode.js";
 import { clearResetStorage } from "./reset-storage.js";
+import { mergeEssayProgress } from "./progress-merge.js";
 
 const user = JSON.parse(sessionStorage.getItem("user") || "null");
 if (!user || user.role !== "guru") {
@@ -713,22 +714,13 @@ async function syncStudentModuleProgress(esaiId, currentNilai) {
     .reduce((sum, item) => sum + ((Number(item.nilai) || 0) / 100), 0);
 
   const progress = Array.isArray(student.progress) ? student.progress : [];
-  const updatedProgress = progress.map((entry) => {
-    if (entry.moduleId !== essay.moduleId) return entry;
-    const totalQuestions = Number(entry.totalQuestions) || 0;
-    const autoCorrect = Number(entry.correctCount) || 0;
-    const score = totalQuestions > 0
-      ? Math.round(((autoCorrect + essayPoints) / totalQuestions) * 100)
-      : Number(entry.score) || 0;
-
-    return {
-      ...entry,
-      score,
-      pendingCount,
-      status: pendingCount > 0 ? "menunggu_dinilai" : "selesai",
-      completedAt: pendingCount > 0 ? entry.completedAt : Date.now(),
-    };
+  // T-29: pertahankan completedAt yang sudah ada dan jangan menulis bila tidak ada yang berubah.
+  const { updated: updatedProgress, changed } = mergeEssayProgress(progress, essay.moduleId, {
+    essayPoints,
+    pendingCount,
+    now: Date.now(),
   });
+  if (!changed) return;
 
   await updateDoc(studentRef, { progress: updatedProgress });
   await waitForWriteSync(studentRef);

@@ -26,4 +26,4 @@ Boleh mengubah: `student-login.js` (hanya fungsi `runStep` dan yang langsung ter
 - Catatan hasil menyebut bahwa perilaku SDK (hasil dari cache saat server tidak terjangkau) berasal dari pengetahuan umum dan belum diuji di browser; tulis langkah uji pemilik (matikan data seluler lalu coba login siswa; harus muncul pesan jaringan, bukan "password salah").
 
 ## Catatan hasil
-(diisi pekerja)
+Sedang dikerjakan (sesi mulai 2026-12-09). Catatan ini diganti saat tugas selesai.

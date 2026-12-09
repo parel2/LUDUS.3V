@@ -99,6 +99,19 @@ export function classifyFirebaseError(err, online = true) {
 }
 
 /**
+ * Hasil kueri siswa yang tidak menemukan kecocokan: "network" atau "nomatch".
+ * fromCache true berarti hasil dilayani dari cache lokal, bukan dari server.
+ * Saat online, kueri pertama dilayani server (fromCache false), jadi fromCache
+ * true dengan nol kecocokan berarti server tidak terjangkau (sinyal ada tetapi
+ * tidak tembus): itu gangguan jaringan, bukan "password salah". Syarat online
+ * sengaja tidak dipakai; navigator.onLine bisa true padahal koneksi tidak tembus.
+ * Perilaku SDK ini berasal dari pengetahuan umum dan belum diuji di browser.
+ */
+export function classifyNoMatch({ fromCache } = {}) {
+  return fromCache === true ? "network" : "nomatch";
+}
+
+/**
  * Ringkasan hasil percobaan untuk pesan akhir (bila tidak ada yang cocok).
  * Hasil tiap percobaan: "nomatch" | "skipped" | "network" | "config" |
  * "denied" | "unexpected". Galat menang atas "nomatch" karena kita tidak bisa

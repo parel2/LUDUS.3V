@@ -44,6 +44,19 @@ window.logout = function () {
 
 document.getElementById("userName").textContent = user.namaDisplay || user.nama;
 
+// T-27 (hanya mode multi): lapisan cadangan sebelum aksi tulis/hapus. Mengembalikan
+// teks galat bila koneksi server aktif tidak sama dengan server di session guru,
+// atau null bila aman. Mode lama langsung null tanpa memuat apa pun; modul
+// tambahan hanya dimuat dinamis di dalam cabang MODE_MULTI.
+async function serverGuardError() {
+  if (!MODE_MULTI) return null;
+  const [{ guardTeacherServer }, { getActiveServerId }] = await Promise.all([
+    import("./student-register.js"),
+    import("./firebase-config.js"),
+  ]);
+  return guardTeacherServer(user, getActiveServerId());
+}
+
 // ============ DATE FORMAT HELPERS ============
 const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -225,6 +238,9 @@ window.submitNewStudent = async function () {
 // ============ HAPUS SISWA ============
 window.deleteStudent = async function (studentId, studentName, event) {
   if (event) event.stopPropagation();
+
+  const guardErr = MODE_MULTI ? await serverGuardError() : null;
+  if (guardErr) { alert(guardErr); return; }
 
   const ok = confirm(`Hapus siswa "${studentName}"? Seluruh data nilai siswa ini juga akan terhapus. Aksi ini tidak bisa dibatalkan.`);
   if (!ok) return;
@@ -628,6 +644,9 @@ window.openEsaiDetail = function (esaiId) {
 };
 
 window.submitEsaiNilai = async function (esaiId) {
+  const guardErr = MODE_MULTI ? await serverGuardError() : null;
+  if (guardErr) { alert(guardErr); return; }
+
   const nilaiInput = document.getElementById("esaiNilai");
   const nilai = parseInt(nilaiInput.value);
 
@@ -1074,6 +1093,9 @@ function showDropError(msg) {
 window.applyJson = async function () {
   if (!validatedJson) return;
 
+  const guardErr = MODE_MULTI ? await serverGuardError() : null;
+  if (guardErr) { showDropError(guardErr); return; }
+
   if (!isOnline()) {
     alert("Kamu sedang offline. Sambungkan ke internet dulu sebelum menerapkan soal, supaya modul benar-benar sampai ke server.");
     return;
@@ -1224,6 +1246,9 @@ function sanitizeSoal(soalList) {
 }
 
 async function publishDraft(mod) {
+  const guardErr = MODE_MULTI ? await serverGuardError() : null;
+  if (guardErr) throw new Error(guardErr);
+
   const modRef = doc(db, "modules", mod.id);
   const draftRef = doc(db, "modul_draft", mod.id);
   const soal = sanitizeSoal(mod.soal);
@@ -1824,6 +1849,9 @@ window.checkResetCode = function () {
 };
 
 window.executeReset = async function () {
+  const guardErr = MODE_MULTI ? await serverGuardError() : null;
+  if (guardErr) { alert(guardErr); return; }
+
   const confirmText = document.getElementById("resetConfirmInput").value;
 
   if (confirmText !== "HAPUS") {
